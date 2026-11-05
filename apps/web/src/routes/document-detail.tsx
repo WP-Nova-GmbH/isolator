@@ -12,9 +12,9 @@ import {
 import { ConfirmationCard } from '@/components/confirmation-card';
 import { DetailLayout } from '@/components/detail-layout';
 import { DocumentFields } from '@/components/document-fields';
-import { DownloadButton } from '@/components/download-button';
 import { Fact, Facts } from '@/components/facts';
 import { Field } from '@/components/field';
+import { FileLink } from '@/components/file-link';
 import { EditDialog, FormDialog, FormDialogBody, FormDialogFooter } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
 import { HistoryList } from '@/components/history-list';
@@ -180,7 +180,7 @@ function FileCard({ doc, editable }: { doc: IsmsDocument; editable: boolean }) {
       {doc.upload ? (
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <DownloadButton file={doc.upload} />
+            <FileLink file={doc.upload} />
           </div>
           {editable && (
             <Form method="post">
@@ -264,7 +264,7 @@ export function DocumentDetail() {
                     <span className="text-xs text-muted-foreground">
                       File of version {version.version}
                     </span>
-                    <DownloadButton file={version.upload!} />
+                    <FileLink file={version.upload!} />
                   </div>
                 ))}
             </Card>

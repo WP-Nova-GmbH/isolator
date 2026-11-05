@@ -6,6 +6,80 @@ export interface StoredFile {
   size: number;
 }
 
+/** What the file viewer knows about an upload, from GET /files/:id/details. */
+export interface FileDetails extends StoredFile {
+  contentType: string;
+  sha256: string;
+  uploadedAt: string;
+  uploadedBy: string | null;
+  belongsTo:
+    | { kind: 'evidence'; title: string; ref: string; entryTitle: string }
+    | { kind: 'document'; title: string; documentId: string; version: number }
+    | { kind: 'supplier'; title: string; ref: string; supplierName: string }
+    | null;
+}
+
+/** What the viewer shows in the page. Anything else is only downloaded. */
+export type Preview =
+  | { kind: 'pdf' | 'image'; type: string }
+  | { kind: 'text'; text: string };
+
+/** Longer text is downloaded, not set in the page. */
+const TEXT_LIMIT = 2 * 1024 * 1024;
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
+const TEXT_EXTENSIONS = ['txt', 'csv', 'tsv', 'log', 'json', 'xml', 'yaml', 'yml', 'md', 'ini', 'conf', 'cfg', 'toml'];
+
+/** Whether a file is worth fetching to view, going by what the upload said it was. */
+export function mightPreview({ name, contentType, size }: Pick<FileDetails, 'name' | 'contentType' | 'size'>) {
+  const extension = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+  const type = contentType.toLowerCase();
+  if (type === 'application/pdf' || extension === 'pdf') return true;
+  if (/^image\/(png|jpeg|gif|webp)$/.test(type) || IMAGE_EXTENSIONS.includes(extension)) return true;
+  const text = type.startsWith('text/') || type === 'application/json' || TEXT_EXTENSIONS.includes(extension);
+  return text && size <= TEXT_LIMIT;
+}
+
+const IMAGE_SIGNATURES: [string, number[]][] = [
+  ['image/png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+  ['image/jpeg', [0xff, 0xd8, 0xff]],
+  ['image/gif', [0x47, 0x49, 0x46, 0x38]],
+];
+
+function imageType(head: Uint8Array) {
+  const at = (offset: number, ascii: string) =>
+    [...ascii].every((char, index) => head[offset + index] === char.charCodeAt(0));
+  if (at(0, 'RIFF') && at(8, 'WEBP')) return 'image/webp';
+  return IMAGE_SIGNATURES.find(([, bytes]) => bytes.every((byte, index) => head[index] === byte))?.[0];
+}
+
+/**
+ * Decides from the bytes, never from the name or the type the upload claimed, so a file can't
+ * pass for something the browser would run. Images and PDFs get a type set here, never HTML or
+ * SVG; text is set as text.
+ */
+export function previewOf(bytes: ArrayBuffer): Preview | null {
+  const head = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 1024));
+  const image = imageType(head);
+  if (image) return { kind: 'image', type: image };
+  // A PDF's header may come after a little junk, which readers skip.
+  if (new TextDecoder('latin1').decode(head).includes('%PDF-')) {
+    return { kind: 'pdf', type: 'application/pdf' };
+  }
+  const all = new Uint8Array(bytes);
+  if (all.byteLength > TEXT_LIMIT || all.includes(0)) return null;
+  try {
+    return { kind: 'text', text: new TextDecoder('utf-8', { fatal: true }).decode(all) };
+  } catch {
+    // Excel on Windows still saves CSV this way.
+    return { kind: 'text', text: new TextDecoder('windows-1252').decode(all) };
+  }
+}
+
+/** The bytes of an upload, fetched through the API so the Member is checked. */
+export async function fileContent(id: string) {
+  return (await apiResponse(`/files/${id}`)).arrayBuffer();
+}
+
 export function uploadFile(file: File) {
   const body = new FormData();
   body.set('file', file);

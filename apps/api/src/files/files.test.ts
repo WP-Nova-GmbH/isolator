@@ -98,10 +98,23 @@ describe('storing a file', () => {
 });
 
 describe('reading a file', () => {
+  it('tells the viewer what it is and who added it', async () => {
+    const owner = await member();
+    const stored = await files.store(owner, upload());
+    expect(await files.details(owner.organizationId, stored.id)).toMatchObject({
+      name: 'contract.pdf',
+      contentType: 'application/pdf',
+      size: 5,
+      uploadedBy: 'Owner',
+      belongsTo: null,
+    });
+  });
+
   it('stays within the Organization', async () => {
     const owner = await member();
     const other = await member();
     const stored = await files.store(owner, upload());
+    await expect(files.details(other.organizationId, stored.id)).rejects.toThrow('does not exist');
     await expect(files.open(other.organizationId, stored.id)).rejects.toThrow('does not exist');
     await expect(files.removeUnlinked(other.organizationId, stored.id)).rejects.toThrow(
       'does not exist',

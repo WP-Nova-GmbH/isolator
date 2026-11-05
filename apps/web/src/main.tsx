@@ -28,6 +28,7 @@ import {
 import { DocumentNew, documentNewAction } from './routes/document-new';
 import { Documents, documentsLoader } from './routes/documents';
 import { Evidence, evidenceAction, evidenceLoader } from './routes/evidence';
+import { FileView, fileViewLoader } from './routes/file-view';
 import { IncidentDetail, incidentDetailAction, incidentDetailLoader } from './routes/incident-detail';
 import { IncidentNew, incidentNewAction, incidentNewLoader } from './routes/incident-new';
 import { Incidents, incidentsLoader } from './routes/incidents';
@@ -186,6 +187,7 @@ const routes: RouteObject[] = [
             action: documentDetailAction,
             element: <DocumentDetail />,
           },
+          { path: 'files/:id', loader: fileViewLoader, element: <FileView /> },
           { path: 'audit-file', loader: auditFileLoader, element: <AuditFile /> },
           {
             path: 'audit-trail',

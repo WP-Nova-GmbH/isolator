@@ -178,6 +178,8 @@ Base components live in `components/ui/`. They started as stock shadcn and are o
 | `LinkPicker`, `LinkedItem` | `link-picker.tsx` | Linking records to each other and removing the link |
 | `SupplierFields`, `AssetFields`, `IncidentFields`, `NonconformityFields`, `DocumentFields` | `supplier-fields.tsx`, `asset-fields.tsx`, `incident-fields.tsx`, `nonconformity-fields.tsx`, `document-fields.tsx` | A record's fields. Go inside a form: the create page's, or an `EditDialog` |
 | `EvidenceTable`, `EvidenceForm` | `evidence-table.tsx`, `evidence-form.tsx` | Evidence on the Evidence page and on an SoA entry. The form is a dialog |
+| `FileLink`, `DownloadButton` | `file-link.tsx` | An upload in a list: its name opens the file viewer (`/files/:id`), the icon beside it downloads it. `DownloadButton` is the viewer's Download action |
+| `FileViewer` | `file-viewer.tsx` | Shows an upload in the page: PDFs in the browser's own viewer, PNG, JPEG, GIF and WebP images, and text up to 2 MB. It decides by the file's bytes, never by its name, so nothing an upload claims to be can run as a page. Anything else says to download it |
 | `CopyLink` | `copy-link.tsx` | An invitation link, shown once |
 | `Field`, `FieldGrid`, `FieldSection` | `field.tsx` | Label and control, a grid of them, and a titled group of them: a card on a page, plain inside a dialog |
 | `Facts`, `Fact` | `facts.tsx` | A record's read-only view, laid out like `FieldGrid`. `wide` for notes; `empty` names a missing value |

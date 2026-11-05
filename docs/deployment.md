@@ -75,7 +75,7 @@ isolator.example.com {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "same-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://clerk.isolator.example.com https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://clerk.isolator.example.com https://*.protect.clerk.com:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; frame-src https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://clerk.isolator.example.com https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://clerk.isolator.example.com https://*.protect.clerk.com:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com; frame-src blob: https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:"
 	}
 }
 ```
@@ -158,6 +158,10 @@ docker compose logs isolator
 ```
 
 The site is down for a few seconds. To go back, restore the backup and set the old version again. The old version can't run on a database that newer migrations changed.
+
+### Viewing files in the browser
+
+Isolator shows uploaded PDFs and images in the page, so nobody has to download Evidence to read it. The browser only allows this if the `Content-Security-Policy` in your `Caddyfile` has `blob:` in `img-src` and `frame-src`, as above. Without it, files still download, but the viewer stays empty.
 
 ### Moving to Clerk
 
@@ -306,6 +310,7 @@ Leave `DOCKER_REGISTRY` unset and the image is called `isolator:<version>`. `--a
 | Logs say `ERR_TLS_CERT_ALTNAME_INVALID` | The host name in `DATABASE_URL` doesn't match the database's certificate. |
 | Signing in works, then every page says it didn't load | `APP_URL` doesn't match the address in the browser exactly. |
 | The sign-in page shows no form | The `Content-Security-Policy` doesn't allow your Clerk host, or something else blocks Clerk. The browser console says which. |
+| A PDF or image shows an empty box, but downloads fine | The `Content-Security-Policy` lacks `blob:` in `img-src` or `frame-src`. See [Viewing files in the browser](#viewing-files-in-the-browser). |
 | The first page after a break takes several seconds, later ones are quick | `CLERK_JWT_KEY` isn't set, and the connection from the server to Clerk is slow. Set it. |
 | Someone signs in and has no Organization | They used a different address from the one they were invited with. |
 | Every upload fails with `The virus scanner isn't reachable` | `CLAMAV_HOST` is set, but ClamAV isn't running or is still starting. |
