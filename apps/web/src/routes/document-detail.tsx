@@ -15,6 +15,7 @@ import { DocumentFields } from '@/components/document-fields';
 import { Fact, Facts } from '@/components/facts';
 import { Field } from '@/components/field';
 import { FileLink } from '@/components/file-link';
+import { FileViewer } from '@/components/file-viewer';
 import { EditDialog, FormDialog, FormDialogBody, FormDialogFooter } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
 import { HistoryList } from '@/components/history-list';
@@ -163,12 +164,13 @@ function FileForm({ title, onClose }: { title: string; onClose: () => void }) {
   );
 }
 
-function FileCard({ doc, editable }: { doc: IsmsDocument; editable: boolean }) {
+/** The version's file, shown in the page with the viewer. */
+function FileSection({ doc, editable }: { doc: IsmsDocument; editable: boolean }) {
   const [uploading, setUploading] = useState(false);
   const action = doc.upload ? 'Replace file' : 'Upload file';
 
   return (
-    <Card aria-label="File" className="flex flex-col gap-3">
+    <section aria-label="File" className="flex flex-col gap-3">
       <SectionHeader title={`File for version ${doc.version}`}>
         {editable && (
           <Button type="button" variant="outline" onClick={() => setUploading(true)}>
@@ -178,22 +180,25 @@ function FileCard({ doc, editable }: { doc: IsmsDocument; editable: boolean }) {
       </SectionHeader>
       {uploading && <FileForm title={action} onClose={() => setUploading(false)} />}
       {doc.upload ? (
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <FileLink file={doc.upload} />
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <FileLink file={doc.upload} />
+            </div>
+            {editable && (
+              <Form method="post">
+                <Button type="submit" name="intent" value="remove-file" variant="ghost" size="xs">
+                  Remove
+                </Button>
+              </Form>
+            )}
           </div>
-          {editable && (
-            <Form method="post">
-              <Button type="submit" name="intent" value="remove-file" variant="ghost" size="xs">
-                Remove
-              </Button>
-            </Form>
-          )}
-        </div>
+          <FileViewer key={doc.upload.id} file={doc.upload} />
+        </>
       ) : (
         <p className="text-muted-foreground">No file for this version.</p>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -298,15 +303,18 @@ export function DocumentDetail() {
             </Fact>
           </Facts>
         </section>
-        <section aria-label="Content" className="flex flex-col gap-3">
-          <h2>Content</h2>
-          {doc.content ? (
-            <div className="break-words whitespace-pre-wrap">{doc.content}</div>
-          ) : (
-            <p className="text-muted-foreground">No content yet.</p>
-          )}
-        </section>
-        <FileCard doc={doc} editable={draft && !locked} />
+        {/* A version that is only a file needs no empty Content above it. */}
+        {(doc.content || !doc.upload) && (
+          <section aria-label="Content" className="flex flex-col gap-3">
+            <h2>Content</h2>
+            {doc.content ? (
+              <div className="break-words whitespace-pre-wrap">{doc.content}</div>
+            ) : (
+              <p className="text-muted-foreground">No content yet.</p>
+            )}
+          </section>
+        )}
+        <FileSection doc={doc} editable={draft && !locked} />
       </DetailLayout>
     </>
   );

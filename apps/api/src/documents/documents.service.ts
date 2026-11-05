@@ -123,10 +123,12 @@ export class DocumentsService {
         versions.map(({ version }) => version),
       ),
       content: latest.version.content,
+      // The type too, so the page knows whether its viewer can show the file.
       upload: latest.file && {
         id: latest.file.id,
         name: latest.file.name,
         size: latest.file.size,
+        contentType: latest.file.contentType,
       },
       versions: versions.map(({ version, createdBy, confirmedBy, file }) => ({
         version: version.version,

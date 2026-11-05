@@ -204,7 +204,7 @@ describe('uploaded files', () => {
 
     await expect(files.open(org.id, first.id)).rejects.toThrow('does not exist');
     const document = await documents.get(org.id, id);
-    expect(document.upload?.id).toBe(second.id);
+    expect(document.upload).toMatchObject({ id: second.id, contentType: 'application/pdf' });
     expect(document.history[0]).toMatchObject({
       before: { upload: { sha256: first.sha256 } },
       after: { upload: { sha256: second.sha256 } },

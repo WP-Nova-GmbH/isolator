@@ -22,11 +22,13 @@ export interface FileDetails extends StoredFile {
 /** What the viewer shows in the page. Anything else is only downloaded. */
 export type Preview =
   | { kind: 'pdf' | 'image'; type: string }
+  | { kind: 'docx' }
   | { kind: 'text'; text: string };
 
 /** Longer text is downloaded, not set in the page. */
 const TEXT_LIMIT = 2 * 1024 * 1024;
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
+const WORD_EXTENSIONS = ['docx', 'docm', 'dotx', 'dotm'];
 const TEXT_EXTENSIONS = ['txt', 'csv', 'tsv', 'log', 'json', 'xml', 'yaml', 'yml', 'md', 'ini', 'conf', 'cfg', 'toml'];
 
 /** Whether a file is worth fetching to view, going by what the upload said it was. */
@@ -35,6 +37,7 @@ export function mightPreview({ name, contentType, size }: Pick<FileDetails, 'nam
   const type = contentType.toLowerCase();
   if (type === 'application/pdf' || extension === 'pdf') return true;
   if (/^image\/(png|jpeg|gif|webp)$/.test(type) || IMAGE_EXTENSIONS.includes(extension)) return true;
+  if (type.includes('wordprocessingml') || WORD_EXTENSIONS.includes(extension)) return true;
   const text = type.startsWith('text/') || type === 'application/json' || TEXT_EXTENSIONS.includes(extension);
   return text && size <= TEXT_LIMIT;
 }
@@ -52,10 +55,16 @@ function imageType(head: Uint8Array) {
   return IMAGE_SIGNATURES.find(([, bytes]) => bytes.every((byte, index) => head[index] === byte))?.[0];
 }
 
+/** A Word file is a ZIP archive holding word/document.xml, whose name the archive stores as is. */
+function isWordFile(all: Uint8Array) {
+  const zip = all[0] === 0x50 && all[1] === 0x4b && all[2] === 0x03 && all[3] === 0x04;
+  return zip && new TextDecoder('latin1').decode(all).includes('word/document.xml');
+}
+
 /**
  * Decides from the bytes, never from the name or the type the upload claimed, so a file can't
  * pass for something the browser would run. Images and PDFs get a type set here, never HTML or
- * SVG; text is set as text.
+ * SVG; Word files are laid out in a sandboxed frame; text is set as text.
  */
 export function previewOf(bytes: ArrayBuffer): Preview | null {
   const head = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 1024));
@@ -66,6 +75,7 @@ export function previewOf(bytes: ArrayBuffer): Preview | null {
     return { kind: 'pdf', type: 'application/pdf' };
   }
   const all = new Uint8Array(bytes);
+  if (isWordFile(all)) return { kind: 'docx' };
   if (all.byteLength > TEXT_LIMIT || all.includes(0)) return null;
   try {
     return { kind: 'text', text: new TextDecoder('utf-8', { fatal: true }).decode(all) };

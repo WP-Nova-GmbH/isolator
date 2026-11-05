@@ -88,7 +88,7 @@ export interface DocumentVersion {
 
 export interface DocumentDetail extends IsmsDocument {
   content: string;
-  upload: StoredFile | null;
+  upload: (StoredFile & { contentType: string }) | null;
   versions: DocumentVersion[];
   usedAsEvidence: { ref: string; title: string }[];
   deletable: boolean;
