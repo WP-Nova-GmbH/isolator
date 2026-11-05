@@ -42,17 +42,17 @@ function SetupCommands({ token }: { token: string }) {
   return (
     <div className="flex flex-col gap-4">
       <p>
-        Run this on the server. It installs the Isolator agent from npm as a service, which checks
-        in every minute, scans once a day and sends the first scan right away. It needs Node.js 18
-        or later.
+        Run this on the server. It installs isowatch, Isolator’s agent, from npm as a service that
+        checks in every minute, scans once a day and sends the first scan right away. It needs
+        Node.js 18 or later.
       </p>
       <Command
-        label="Install the agent"
-        command={`sudo npx --yes isolator-agent install ${origin} ${token}`}
+        label="Install isowatch"
+        command={`sudo npx --yes ${__ISOWATCH__} install ${origin} ${token}`}
       />
       <p className="text-muted-foreground">
         Copy the token now: you won’t see it again here. To see what a scan sends without sending
-        it, run <code className="font-mono text-xs">isolator-agent print</code> on the server.
+        it, run <code className="font-mono text-xs">isowatch print</code> on the server.
       </p>
       <details className="rounded-md border border-border px-3 py-2">
         <summary className="cursor-pointer font-medium marker:text-muted-foreground">
@@ -161,8 +161,8 @@ export function StopScansDialog({ onClose }: { onClose: () => void }) {
           </p>
           <p className="text-muted-foreground">
             Remove the agent from the server with{' '}
-            <code className="font-mono text-xs">sudo isolator-agent uninstall</code>, or the script
-            with <code className="font-mono text-xs">sudo isolator-scan uninstall</code>.
+            <code className="font-mono text-xs">sudo isowatch uninstall</code>, or the script with{' '}
+            <code className="font-mono text-xs">sudo isolator-scan uninstall</code>.
           </p>
         </FormDialogBody>
         <FormDialogFooter>

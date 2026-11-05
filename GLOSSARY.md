@@ -62,7 +62,7 @@
 
 **Server scan** – a Scan a server sends itself, once a day or when a Member chooses Scan now, for the asset it is recorded as: its operating system, installed software, waiting updates, open ports, and the settings of its SSH server, firewall and clock. The Agent or the scan script on the server collects them with the asset's scan token; Isolator checks them.
 
-**Agent** – the `isolator-agent` service, installed on a server from npm with the asset's scan token. It checks in with Isolator every minute and sends a Server scan when Isolator says one is due. Isolator never reaches into the server.
+**Agent** – isowatch, the service installed on a server from npm (`@wp-nova/isowatch`) with the asset's scan token. It checks in with Isolator every minute and sends a Server scan when Isolator says one is due. Isolator never reaches into the server.
 
 **Check** – one thing a Scan tests, with an ID that never changes meaning, such as "SSH refuses passwords". It names the Annex A controls it says something about.
 

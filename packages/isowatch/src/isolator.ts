@@ -43,7 +43,7 @@ async function call(
     headers: {
       authorization: `Bearer ${config.token}`,
       'content-type': init.contentType,
-      'user-agent': `isolator-agent/${VERSION}`,
+      'user-agent': `isowatch/${VERSION}`,
     },
     body: init.body,
     signal: AbortSignal.timeout(TIMEOUT_MS),

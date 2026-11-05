@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { AgentConfig } from './isolator';
 
-export const CONFIG_PATH = '/etc/isolator-agent.json';
+export const CONFIG_PATH = '/etc/isowatch.json';
 
 const TOKEN = /^[A-Za-z0-9_-]{16,200}$/;
 
@@ -38,7 +38,7 @@ export function readConfig(path = CONFIG_PATH): AgentConfig {
     text = readFileSync(path, 'utf8');
   } catch {
     throw new Error(
-      `No settings in ${path}. Install the agent first: isolator-agent install <address> <token>`,
+      `No settings in ${path}. Install isowatch first: sudo npx --yes @wp-nova/isowatch install <address> <token>`,
     );
   }
   const parsed = JSON.parse(text) as { url?: unknown; token?: unknown };

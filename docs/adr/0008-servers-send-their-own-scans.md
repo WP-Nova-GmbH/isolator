@@ -17,7 +17,7 @@ There were three ways for Isolator to learn about a server:
 
 A server sends its own scans. An Editor sets up the scan on the asset's page, which makes a token for that asset. The server sends with that token, in one of two ways:
 
-- **The Isolator agent**, the npm package `isolator-agent` in `packages/agent`, is the main way. `sudo npx isolator-agent install <address> <token>` checks the token, copies the agent to `/opt/isolator-agent` and starts it as a systemd service that sees the file system read-only. It checks in every minute (`POST /api/server-scan/check-in`), and Isolator answers whether a scan is due: none in the last day, none since the token was made, or a Member chose **Scan now**. The agent has no dependencies and needs Node.js 18.
+- **isowatch, the Isolator agent**, the npm package `@wp-nova/isowatch` in `packages/isowatch`, is the main way. `sudo npx @wp-nova/isowatch@<version> install <address> <token>` checks the token, copies the agent to `/opt/isowatch` and starts it as a systemd service that sees the file system read-only. It checks in every minute (`POST /api/server-scan/check-in`), and Isolator answers whether a scan is due: none in the last day, none since the token was made, or a Member chose **Scan now**. The agent has no dependencies and needs Node.js 18.
 - **The scan script** (`GET /api/server-scan/script`), a POSIX shell script that cron runs once a day, for servers without Node.js. It doesn't check in, so **Scan now** can't reach it.
 
 Both collect the same way: the agent runs the same script, which the build copies into the package from the API. Both post its report to `POST /api/server-scan/reports`.
@@ -40,5 +40,5 @@ We rejected SSH from Isolator because it would make Isolator hold a key to every
 - A server that stops sending scans shows as overdue after three days, rather than as passing.
 - A stolen token lets someone send fake scans for one asset, nothing more. Making a new token on the asset's page shuts it out.
 - The check-in and report endpoints are the one place a request is matched to an Organization by something other than a signed-in Member: the token's row says which Organization and asset it is for.
-- Publishing `isolator-agent` to npm is part of releasing Isolator.
+- Publishing `@wp-nova/isowatch` to npm is part of releasing Isolator (`npm run publish-isowatch`). The set-up dialog names the exact version from the same commit, so a server never installs whatever happens to be latest on npm.
 - Findings don't change an SoA entry, a risk or a Task by themselves yet. Linking them, muting and Evidence follow the plan in docs/scans.md.

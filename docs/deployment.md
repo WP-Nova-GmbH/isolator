@@ -272,7 +272,7 @@ The host name in `DATABASE_URL` must match the database's certificate.
 
 Servers send their scans to `APP_URL` themselves ([ADR 0008](adr/0008-servers-send-their-own-scans.md)), so every server you scan must reach that address over HTTPS. Isolator needs no access to the servers. If your proxy limits who can reach Isolator, let the servers reach `/api/server-scan/` too. Set it up on a server asset's page under **Server scan**.
 
-The agent comes from npm (`isolator-agent`), so a server needs to reach the npm registry once, to install it. Each agent checks in once a minute.
+The agent, isowatch, comes from npm (`@wp-nova/isowatch`), so a server needs to reach the npm registry once, to install it. Each agent checks in once a minute.
 
 ## Using another proxy
 
@@ -296,16 +296,22 @@ npm run create-docker-image -- --push
 
 The second command builds amd64 and arm64, and publishes them as that version and `latest`. Publishing doesn't change any server: [upgrade](#upgrading) each one yourself. Publishing the same version again replaces it.
 
-### Publishing the agent
+### Publishing isowatch
 
-The Isolator agent has a version of its own. When `packages/agent` or the scan script changed, raise the version in `packages/agent/package.json`, then publish it from a machine logged in to npm as an owner of `isolator-agent`:
+isowatch, the agent servers send their scans with, is published to npm as `@wp-nova/isowatch` and has a version of its own. When `packages/isowatch` or the scan script changed:
 
-```sh
-npm run build -w isolator-agent
-npm publish -w isolator-agent
-```
+1. Raise the version in `packages/isowatch/package.json`, and commit.
+2. Publish it, from a machine with npm and an npm account that may publish to the `@wp-nova` organization. The script logs you in if needed, runs the agent's tests, builds it fresh and lists what goes into the package, then publishes it and tags the commit `isowatch-<version>`:
 
-The build copies the scan script from the API, so publish from the same commit as the release. Servers keep the agent they installed until someone runs the install command again.
+   ```sh
+   npm run publish-isowatch -- --dry-run   # everything but publishing
+   npm run publish-isowatch
+   git push origin isowatch-<version>
+   ```
+
+3. Then build and publish the Isolator image. Its set-up dialog installs exactly the isowatch version in its commit, so publish isowatch first, or the command it shows will fail.
+
+npm never takes the same version twice, even after unpublishing it. Servers keep the isowatch they installed until someone runs the install command again.
 
 ### Build your own image
 

@@ -6,17 +6,17 @@ import { checkIn, sendReport, TokenRefused, type AgentConfig } from './isolator'
 import { collect } from './scan';
 import { VERSION } from './version';
 
-const USAGE = `isolator-agent ${VERSION}: sends this server's scans to Isolator.
+const USAGE = `isowatch ${VERSION}: sends this server's scans to Isolator.
 
-  sudo npx isolator-agent install <Isolator address> <token>
-      Checks the token, installs the agent as a service and starts it. The token comes from
+  sudo npx --yes @wp-nova/isowatch@${VERSION} install <Isolator address> <token>
+      Checks the token, installs isowatch as a service and starts it. The token comes from
       the asset's page in Isolator, under Server scan. It can also be given as ISOLATOR_TOKEN.
 
-  isolator-agent status      Checks in once and says which asset this server reports as.
-  isolator-agent scan        Scans now and sends the scan.
-  isolator-agent print       Shows what a scan sends, and sends nothing.
-  isolator-agent run         Runs the agent in the foreground, as the service does.
-  isolator-agent uninstall   Stops the service and removes the agent.
+  isowatch status      Checks in once and says which asset this server reports as.
+  isowatch scan        Scans now and sends the scan.
+  isowatch print       Shows what a scan sends, and sends nothing.
+  isowatch run         Runs the agent in the foreground, as the service does.
+  isowatch uninstall   Stops the service and removes isowatch.
 
 A scan only reads: the operating system, installed packages and waiting updates, listening
 ports, and the settings of the SSH server, firewall and clock. Run it as root, or some of
@@ -30,7 +30,7 @@ async function scanAndSend(config: AgentConfig) {
 }
 
 async function run(config: AgentConfig) {
-  log(`isolator-agent ${VERSION} reports to ${config.url}.`);
+  log(`isowatch ${VERSION} reports to ${config.url}.`);
   const daemon = createDaemon({
     checkIn: () => checkIn(config),
     scan: () => scanAndSend(config),
@@ -89,11 +89,11 @@ async function main(args: string[]) {
       log(USAGE);
       return;
     default:
-      throw new Error(`Unknown command “${command}”. Run isolator-agent --help.`);
+      throw new Error(`Unknown command “${command}”. Run isowatch --help.`);
   }
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
-  console.error(`isolator-agent: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`isowatch: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });

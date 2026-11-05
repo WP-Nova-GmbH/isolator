@@ -1,15 +1,16 @@
 {
-  "name": "isolator-agent",
+  "name": "@wp-nova/isowatch",
   "version": "0.1.0",
-  "description": "Sends a server's operating system, software, open ports and settings to Isolator, the ISMS for ISO/IEC 27001.",
+  "description": "isowatch sends a Linux server's operating system, software, open ports and settings to Isolator, the ISMS for ISO/IEC 27001.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/WP-Nova-GmbH/isolator.git",
-    "directory": "packages/agent"
+    "directory": "packages/isowatch"
   },
   "keywords": [
     "isolator",
+    "isowatch",
     "iso27001",
     "isms",
     "security",
@@ -17,7 +18,7 @@
   ],
   "type": "commonjs",
   "bin": {
-    "isolator-agent": "dist/cli.js"
+    "isowatch": "dist/cli.js"
   },
   "files": [
     "dist",
@@ -26,8 +27,12 @@
   "engines": {
     "node": ">=18"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && tsx scripts/copy-scan-script.mts",
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && tsx scripts/copy-scan-script.mts",
+    "prepack": "npm run build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },

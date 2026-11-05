@@ -5,10 +5,10 @@ import { CONFIG_PATH } from './config';
 import type { AgentConfig } from './isolator';
 
 /** Where install copies the agent, so it keeps running after npx clears its cache. */
-export const INSTALL_DIR = '/opt/isolator-agent';
-export const UNIT_PATH = '/etc/systemd/system/isolator-agent.service';
-export const COMMAND_PATH = '/usr/local/bin/isolator-agent';
-const SERVICE = 'isolator-agent.service';
+export const INSTALL_DIR = '/opt/isowatch';
+export const UNIT_PATH = '/etc/systemd/system/isowatch.service';
+export const COMMAND_PATH = '/usr/local/bin/isowatch';
+const SERVICE = 'isowatch.service';
 
 const PACKAGE_DIR = resolve(__dirname, '..');
 
@@ -18,8 +18,8 @@ const PACKAGE_DIR = resolve(__dirname, '..');
  */
 export function unitFile(node: string) {
   return `[Unit]
-Description=Isolator agent: sends this server's scans to Isolator
-Documentation=https://www.npmjs.com/package/isolator-agent
+Description=isowatch: sends this server's scans to Isolator
+Documentation=https://www.npmjs.com/package/@wp-nova/isowatch
 Wants=network-online.target
 After=network-online.target
 
@@ -75,7 +75,7 @@ export function install(config: AgentConfig, log: (line: string) => void) {
   log(`Installed in ${INSTALL_DIR}, with its settings in ${CONFIG_PATH}.`);
 
   if (!hasSystemd()) {
-    log('This server has no systemd, so the agent won’t start by itself.');
+    log('This server has no systemd, so isowatch won’t start by itself.');
     log(`Run “${COMMAND_PATH} run” with your service manager.`);
     return false;
   }
@@ -83,8 +83,8 @@ export function install(config: AgentConfig, log: (line: string) => void) {
   systemctl('daemon-reload');
   systemctl('enable', SERVICE);
   systemctl('restart', SERVICE);
-  log('Started the isolator-agent service. It checks in every minute and scans once a day.');
-  log('Follow it with: journalctl -u isolator-agent -f');
+  log('Started the isowatch service. It checks in every minute and scans once a day.');
+  log('Follow it with: journalctl -u isowatch -f');
   return true;
 }
 
@@ -102,5 +102,5 @@ export function uninstall(log: (line: string) => void) {
   rmSync(COMMAND_PATH, { force: true });
   rmSync(CONFIG_PATH, { force: true });
   rmSync(INSTALL_DIR, { recursive: true, force: true });
-  log('Removed the agent. Isolator keeps the scans it already has.');
+  log('Removed isowatch. Isolator keeps the scans it already has.');
 }

@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-COPY packages/agent/package.json packages/agent/
+COPY packages/isowatch/package.json packages/isowatch/
 
 # Builder stage
 FROM base AS builder

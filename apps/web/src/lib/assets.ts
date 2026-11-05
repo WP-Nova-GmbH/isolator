@@ -123,7 +123,7 @@ export interface ServerFacts {
   listening: ListeningPort[] | null;
 }
 
-/** The isolator-agent on a server, which checks in every minute. */
+/** isowatch, the agent on a server, which checks in every minute. */
 export interface Agent {
   version: string;
   lastSeenAt: string | null;

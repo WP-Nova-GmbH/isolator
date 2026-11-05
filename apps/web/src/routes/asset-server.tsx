@@ -63,10 +63,10 @@ function useReloadWhile(waiting: boolean) {
   }, [waiting, revalidate]);
 }
 
-/** "isolator-agent 0.1.0, running", or when it was last seen. */
+/** "isowatch 0.1.0, running", or when it was last seen. */
 function agentLabel(agent: Agent) {
-  if (agent.online) return `isolator-agent ${agent.version}, running`;
-  return `isolator-agent ${agent.version}, last seen ${agent.lastSeenAt ? dateTime(agent.lastSeenAt) : 'never'}`;
+  if (agent.online) return `isowatch ${agent.version}, running`;
+  return `isowatch ${agent.version}, last seen ${agent.lastSeenAt ? dateTime(agent.lastSeenAt) : 'never'}`;
 }
 
 /** Who sent the scans: the agent, the script, or nothing yet since a new token. */

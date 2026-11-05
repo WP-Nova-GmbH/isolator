@@ -1,6 +1,6 @@
 # Scans
 
-This page collects the principles scans are built on. Whatever turns out hard to reverse becomes an ADR when we build it. The first scan is the Server scan ([ADR 0008](adr/0008-servers-send-their-own-scans.md)): the Isolator agent on the server sends its facts, and the API checks them. See "Server scans" below.
+This page collects the principles scans are built on. Whatever turns out hard to reverse becomes an ADR when we build it. The first scan is the Server scan ([ADR 0008](adr/0008-servers-send-their-own-scans.md)): isowatch, the Isolator agent on the server, sends its facts, and the API checks them. See "Server scans" below.
 
 To learn how a mature scanner is put together, we studied [Prowler](https://github.com/prowler-cloud/prowler) 5.47.0, an Apache-2.0 scanner for cloud and SaaS configuration. We build our own and copy no code or data from it. That includes its compliance mapping files, whose control descriptions read close to the ISO text.
 
@@ -86,7 +86,7 @@ Prowler has nothing like this. It is ours to design, and it is the part that mat
 
 ## Server scans
 
-The first scan we built, for Linux servers with dpkg or rpm ([ADR 0008](adr/0008-servers-send-their-own-scans.md)). The Isolator agent (`packages/agent`, published to npm as `isolator-agent`) checks in every minute and scans when Isolator says one is due; servers without Node.js run the same scan from a shell script and cron. It follows the principles above as far as they apply to it:
+The first scan we built, for Linux servers with dpkg or rpm ([ADR 0008](adr/0008-servers-send-their-own-scans.md)). isowatch, the Isolator agent (`packages/isowatch`, published to npm as `@wp-nova/isowatch`), checks in every minute and scans when Isolator says one is due; servers without Node.js run the same scan from a shell script and cron. It follows the principles above as far as they apply to it:
 
 - **Checks** live in `apps/api/src/server-scans/checks.ts`, each with a stable ID, a severity, its Annex A references and a remedy in our own words: the operating system still gets security updates, no security updates are waiting, updates install automatically, no update waits for a restart, SSH refuses root and passwords, a firewall filters incoming connections, databases listen only on the server, no unencrypted remote access, the clock is synchronized.
 - **Read-only access**: the script only reads, the agent's service sees the file system read-only, and Isolator holds no credential for the server. It needs root for the SSH server's settings and the firewall; without root those checks couldn't run.

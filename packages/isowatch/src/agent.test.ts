@@ -139,7 +139,7 @@ describe('settings', () => {
 
   it('runs the service with a read-only file system', () => {
     const unit = unitFile('/usr/bin/node');
-    expect(unit).toContain('ExecStart=/usr/bin/node /opt/isolator-agent/dist/cli.js run');
+    expect(unit).toContain('ExecStart=/usr/bin/node /opt/isowatch/dist/cli.js run');
     expect(unit).toContain('ProtectSystem=strict');
   });
 });
