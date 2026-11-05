@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs';
+import type { AgentConfig } from './isolator';
+
+export const CONFIG_PATH = '/etc/isolator-agent.json';
+
+const TOKEN = /^[A-Za-z0-9_-]{16,200}$/;
+
+/** "https://isolator.example.com/" as "https://isolator.example.com". Throws if it isn't a web address. */
+export function normalizeUrl(value: string) {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(
+      `“${value}” isn’t a web address. Give Isolator’s, such as https://isolator.example.com.`,
+    );
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error('Isolator’s address must start with https://.');
+  }
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+}
+
+/** Checks an address and token, as given to install or read from the settings file. */
+export function agentConfig(url: unknown, token: unknown): AgentConfig {
+  if (typeof url !== 'string' || typeof token !== 'string') {
+    throw new Error('Give Isolator’s address and the token from the asset’s page.');
+  }
+  if (!TOKEN.test(token)) {
+    throw new Error('That isn’t a scan token. Copy it from the asset’s page in Isolator.');
+  }
+  return { url: normalizeUrl(url), token };
+}
+
+export function readConfig(path = CONFIG_PATH): AgentConfig {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    throw new Error(
+      `No settings in ${path}. Install the agent first: isolator-agent install <address> <token>`,
+    );
+  }
+  const parsed = JSON.parse(text) as { url?: unknown; token?: unknown };
+  return agentConfig(parsed.url, parsed.token);
+}

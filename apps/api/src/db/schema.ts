@@ -19,6 +19,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AuditAction, AuditRecordType, AuditValue } from '../audit/audit-trail';
 import type { RegisterEntry } from '../risks/risk-decision';
+import type { ServerFacts } from '../server-scans/report';
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -505,6 +506,8 @@ export const assets = pgTable(
     classification: classification('classification'),
     // Where it is: offices, data centres, cloud regions.
     location: text('location').notNull().default(''),
+    // A server's IP address or hostname. Empty for anything that has none.
+    address: text('address').notNull().default(''),
     validation: assetValidation('validation').notNull().default('unvalidated'),
     // Where the record came from, such as an inventory export or an interview.
     source: text('source').notNull().default(''),
@@ -551,6 +554,97 @@ export const assetSuppliers = pgTable(
       name: 'asset_suppliers_supplier_fk',
       columns: [t.organizationId, t.supplierId],
       foreignColumns: [suppliers.organizationId, suppliers.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+// Lets one server send its scans, with the agent or the script. Isolator keeps only the token's
+// hash, so a new token replaces it. See docs/adr/0008-servers-send-their-own-scans.md.
+export const scanTokens = pgTable(
+  'scan_tokens',
+  {
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    // The isolator-agent version that last checked in. Null while scans come from the script.
+    agentVersion: text('agent_version'),
+    // When the server last checked in or sent a scan.
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    // When a Member last asked for a scan now. The agent sends one at its next check-in.
+    scanRequestedAt: timestamp('scan_requested_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.assetId] }),
+    foreignKey({
+      name: 'scan_tokens_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'scan_tokens_creator_fk',
+      columns: [t.organizationId, t.createdBy],
+      foreignColumns: [members.organizationId, members.id],
+    }),
+  ],
+);
+
+// One scan a server sent. Only an asset's latest scan keeps everything it reported (`facts`);
+// older ones keep their summary and the result of each check.
+export const scans = pgTable(
+  'scans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    // The operating system as the server names it, such as "Ubuntu 24.04.1 LTS".
+    os: text('os'),
+    packageCount: integer('package_count').notNull().default(0),
+    facts: jsonb('facts').$type<ServerFacts>(),
+    results: jsonb('results').$type<Record<string, FindingStatusValue>>().notNull(),
+  },
+  (t) => [
+    index('scans_asset_idx').on(t.assetId, t.receivedAt),
+    foreignKey({
+      name: 'scans_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const findingStatus = pgEnum('finding_status', ['passed', 'failed', 'not_run']);
+
+type FindingStatusValue = (typeof findingStatus.enumValues)[number];
+
+// The latest result of one check on one asset. It stays the same row from scan to scan, so it
+// knows since when a check has failed.
+export const findings = pgTable(
+  'findings',
+  {
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    // A check's ID never changes meaning. See server-scans/checks.ts.
+    checkId: text('check_id').notNull(),
+    status: findingStatus('status').notNull(),
+    // What the check found, such as "PermitRootLogin is yes".
+    detail: text('detail').notNull().default(''),
+    // When it started failing. Null while it passes or can't run.
+    failingSince: timestamp('failing_since', { withTimezone: true }),
+    // When its status last changed.
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    scanId: uuid('scan_id')
+      .notNull()
+      .references(() => scans.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.assetId, t.checkId] }),
+    foreignKey({
+      name: 'findings_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
     }).onDelete('cascade'),
   ],
 );

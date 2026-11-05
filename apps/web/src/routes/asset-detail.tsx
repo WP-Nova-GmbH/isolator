@@ -19,25 +19,29 @@ import { PageHeader, SectionHeader } from '@/components/page-header';
 import { Ref } from '@/components/table-parts';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
-import { api, attempt } from '@/lib/api';
+import { api, attempt, refused } from '@/lib/api';
 import {
   assetPayload,
   assetStatusLabels,
   assetTypeLabels,
   classificationLabels,
+  serverTypes,
   validationLabels,
   type AssetDetail as Asset,
+  type ServerScan,
 } from '@/lib/assets';
 import { historyItems } from '@/lib/audit';
 import { usePermissions } from '@/lib/members';
 import type { Supplier } from '@/lib/suppliers';
+import { ServerSection } from './asset-server';
 
 export async function assetDetailLoader({ params }: LoaderFunctionArgs) {
-  const [asset, suppliers] = await Promise.all([
+  const [asset, suppliers, scan] = await Promise.all([
     api<Asset>(`/assets/${params.id}`),
     api<Supplier[]>('/suppliers'),
+    api<ServerScan>(`/assets/${params.id}/scan`),
   ]);
-  return { asset, suppliers };
+  return { asset, suppliers, scan };
 }
 
 export async function assetDetailAction({ request, params }: ActionFunctionArgs) {
@@ -52,6 +56,11 @@ export async function assetDetailAction({ request, params }: ActionFunctionArgs)
     return result?.error ? result : redirect('/assets');
   }
 
+  // The token is shown once, so it comes back to the dialog that made it.
+  if (form.get('intent') === 'scan-token') {
+    return refused(() => api<{ token: string }>(`${path}/scan/token`, { method: 'POST' }));
+  }
+
   return attempt(async () => {
     switch (form.get('intent')) {
       case 'save':
@@ -64,6 +73,10 @@ export async function assetDetailAction({ request, params }: ActionFunctionArgs)
         });
       case 'unlink-supplier':
         return api(`/suppliers/${form.get('id')}/assets/${params.id}`, { method: 'DELETE' });
+      case 'scan-now':
+        return api(`${path}/scan/request`, { method: 'POST' });
+      case 'stop-scan':
+        return api(`${path}/scan/token`, { method: 'DELETE' });
       case 'retire':
         return api(`${path}/retirement`, { method: 'POST', body: { reason } });
       case 'reinstate':
@@ -107,12 +120,15 @@ function lifecycleProps(asset: Asset) {
 }
 
 export function AssetDetail() {
-  const { asset, suppliers } = useLoaderData<typeof assetDetailLoader>();
+  const { asset, suppliers, scan } = useLoaderData<typeof assetDetailLoader>();
   const result = useActionData<typeof assetDetailAction>();
   const retired = asset.retiredAt !== null;
   const { canEdit } = usePermissions();
   const locked = retired || !canEdit;
   const linkedSuppliers = new Set(asset.suppliers.map((supplier) => supplier.ref));
+  // A server, or anything that was ever scanned.
+  const server =
+    serverTypes.includes(asset.type) || asset.address !== '' || asset.server !== null;
 
   return (
     <>
@@ -130,7 +146,7 @@ export function AssetDetail() {
           </>
         }
       />
-      <FormError message={result?.error} />
+      <FormError message={result && 'error' in result ? result.error : undefined} />
       {retired && (
         <Alert>
           <AlertTitle>Retired on {asset.retiredAt?.slice(0, 10)}</AlertTitle>
@@ -161,6 +177,13 @@ export function AssetDetail() {
             <Fact label="Technical owner" empty={UNASSIGNED}>
               {asset.technicalOwnerName}
             </Fact>
+            {server && (
+              <Fact label="IP address or hostname" empty="None">
+                {asset.address && (
+                  <span className="font-mono text-[0.8125rem]">{asset.address}</span>
+                )}
+              </Fact>
+            )}
             <Fact label="Locations: offices, data centres, cloud regions" wide>
               {asset.location}
             </Fact>
@@ -177,6 +200,8 @@ export function AssetDetail() {
             </Fact>
           </Facts>
         </section>
+
+        {server && <ServerSection asset={asset} scan={scan} locked={locked} />}
 
         <section aria-label="Suppliers" className="flex flex-col gap-3">
           <SectionHeader title="Suppliers">

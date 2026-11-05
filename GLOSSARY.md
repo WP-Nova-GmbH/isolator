@@ -18,7 +18,7 @@
 
 **Statement of Applicability (SoA)** – per Organization, one entry per control, including its own, stating whether it applies, why, and its implementation status.
 
-**Asset** – something of value to the organization that needs protecting: information, software, hardware, services, people, sites. It is planned or operational, and has a business owner, who is accountable for it, and a technical owner, who runs it; either can be unassigned and its classification unknown. Its record keeps its locations, its source (where the record came from, such as an inventory export) and whether it has been validated against the asset itself.
+**Asset** – something of value to the organization that needs protecting: information, software, hardware, services, people, sites. It is planned or operational, and has a business owner, who is accountable for it, and a technical owner, who runs it; either can be unassigned and its classification unknown. Its record keeps its locations, a server's IP address or hostname, its source (where the record came from, such as an inventory export) and whether it has been validated against the asset itself.
 
 **Supplier** – an outside company providing a product or service the Organization relies on. An asset links to every Supplier it depends on, such as the cloud provider and the partner who runs it. Its owner can be unassigned, and its criticality, whether it handles personal data and its contract term (an end date, or rolling until notice) can be unknown; the Supplier lists what is still unknown as needing attention.
 
@@ -60,7 +60,13 @@
 
 **Scan** – an automated check against an organization's systems (cloud accounts, identity provider, endpoints, external surface) that produces findings.
 
-**Finding** – a single result of a scan, which may raise or update a risk or count as evidence for a control.
+**Server scan** – a Scan a server sends itself, once a day or when a Member chooses Scan now, for the asset it is recorded as: its operating system, installed software, waiting updates, open ports, and the settings of its SSH server, firewall and clock. The Agent or the scan script on the server collects them with the asset's scan token; Isolator checks them.
+
+**Agent** – the `isolator-agent` service, installed on a server from npm with the asset's scan token. It checks in with Isolator every minute and sends a Server scan when Isolator says one is due. Isolator never reaches into the server.
+
+**Check** – one thing a Scan tests, with an ID that never changes meaning, such as "SSH refuses passwords". It names the Annex A controls it says something about.
+
+**Finding** – a single result of a scan: one check on one asset, passed, failed or couldn't run. It stays the same record from scan to scan, so it knows since when it has failed. It may raise or update a risk or count as evidence for a control.
 
 **Evidence** – a file or a link to a Document showing a control is operating (screenshot, scan result, log export), attached to an SoA entry, with the date it carries if that is known. It has no versions and needs no Confirmation.
 

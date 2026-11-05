@@ -1,6 +1,6 @@
 # Scans
 
-Scans are on the roadmap's "Later" list. This page collects the principles we want to build them on, before any code exists. Nothing here is decided yet: whatever turns out hard to reverse becomes an ADR when we build it.
+This page collects the principles scans are built on. Whatever turns out hard to reverse becomes an ADR when we build it. The first scan is the Server scan ([ADR 0008](adr/0008-servers-send-their-own-scans.md)): the Isolator agent on the server sends its facts, and the API checks them. See "Server scans" below.
 
 To learn how a mature scanner is put together, we studied [Prowler](https://github.com/prowler-cloud/prowler) 5.47.0, an Apache-2.0 scanner for cloud and SaaS configuration. We build our own and copy no code or data from it. That includes its compliance mapping files, whose control descriptions read close to the ISO text.
 
@@ -84,6 +84,20 @@ Prowler has nothing like this. It is ours to design, and it is the part that mat
 4. A failed Finding can propose a risk, or a Proposed Task linked to the control. Committing to it, or turning it down, works as it does today.
 5. When the Finding passes again, the open Task or risk shows it, and a Member decides whether that closes it. Nothing closes automatically.
 
+## Server scans
+
+The first scan we built, for Linux servers with dpkg or rpm ([ADR 0008](adr/0008-servers-send-their-own-scans.md)). The Isolator agent (`packages/agent`, published to npm as `isolator-agent`) checks in every minute and scans when Isolator says one is due; servers without Node.js run the same scan from a shell script and cron. It follows the principles above as far as they apply to it:
+
+- **Checks** live in `apps/api/src/server-scans/checks.ts`, each with a stable ID, a severity, its Annex A references and a remedy in our own words: the operating system still gets security updates, no security updates are waiting, updates install automatically, no update waits for a restart, SSH refuses root and passwords, a firewall filters incoming connections, databases listen only on the server, no unencrypted remote access, the clock is synchronized.
+- **Read-only access**: the script only reads, the agent's service sees the file system read-only, and Isolator holds no credential for the server. It needs root for the SSH server's settings and the firewall; without root those checks couldn't run.
+- **Background jobs**: none needed yet. The agent asks Isolator whether a scan is due, so Isolator schedules nothing itself.
+- **Couldn't run** is its own result, for example when the package lists were last downloaded weeks ago, or the operating system isn't in `os-lifecycle.ts`.
+- **Identity**: one Finding per asset and check, with the date it started failing. Each scan keeps every check's result.
+- **The script never needs updating for a new check**: it sends raw command output, and `report.ts` reads it. The agent's build copies the script from `apps/api/src/server-scans/script.ts`, so both collect the same way.
+- **Release support dates** in `os-lifecycle.ts` are kept by hand. Add each new release of Ubuntu, Debian, Red Hat Enterprise Linux and Amazon Linux when it comes out.
+
+Not built yet: linking checks to SoA entries, muting, keeping a scan as Evidence, proposing risks or Tasks, Windows and macOS.
+
 ## What we leave out
 
 - Compliance percentages and overall scores: the SoA and its Confirmations carry the state.
@@ -97,7 +111,7 @@ Prowler has nothing like this. It is ours to design, and it is the part that mat
 - Who reviews a new link from a check to a control, and whether an Organization can link checks to its own controls.
 - Whether scans run in the API container or in a separate worker container from the same image.
 - How long Findings are kept, together with the Audit trail retention question on the roadmap.
-- What runs the endpoint and external attack surface checks.
+- What runs the external attack surface checks. Servers send their own ([ADR 0008](adr/0008-servers-send-their-own-scans.md)); laptops and other endpoints might do the same.
 
 ## Where to look in Prowler 5.47.0
 

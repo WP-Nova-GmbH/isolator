@@ -75,6 +75,17 @@ export function AssetFields({ asset }: AssetFieldsProps) {
         <Field label="Locations: offices, data centres, cloud regions" htmlFor="location">
           <Input id="location" name="location" defaultValue={asset?.location} />
         </Field>
+        <Field label="IP address or hostname, for a server" htmlFor="address">
+          <Input
+            id="address"
+            name="address"
+            defaultValue={asset?.address}
+            placeholder="10.0.0.5 or web-01.example.com"
+            autoComplete="off"
+            spellCheck={false}
+            className="font-mono"
+          />
+        </Field>
       </FieldSection>
 
       <FieldSection title="Record">

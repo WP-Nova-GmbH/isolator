@@ -13,7 +13,14 @@ import { assetSuppliers, assets, members, riskAssets, risks, suppliers, users } 
 import type { CurrentMember } from '../members/current-member';
 import { canOwn, optionalOwnerNameOf, ownerOnReturn } from '../members/owner-name';
 import { formatRiskRef } from '../risks/risk-decision';
+import {
+  removeScanToken,
+  serverSummaries,
+  type ServerSummary,
+} from '../server-scans/server-scans.service';
 import { formatSupplierRef } from '../suppliers/supplier-rules';
+
+const networkAddress = z.union([z.ipv4(), z.ipv6(), z.hostname()]);
 
 // Null owners are unassigned, and a null classification is not known yet.
 export const assetInput = z.object({
@@ -26,6 +33,14 @@ export const assetInput = z.object({
   ownerId: z.uuid('Choose a business owner.').nullable(),
   technicalOwnerId: z.uuid('Choose a technical owner.').nullable(),
   location: z.string().trim(),
+  // A server's IP address or hostname, which its scans are matched against.
+  address: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || networkAddress.safeParse(value).success,
+      'Give an IP address or a hostname, such as 10.0.0.5 or web-01.example.com.',
+    ),
   validation: z.enum(['unvalidated', 'validated']),
   source: z.string().trim(),
   notes: z.string().trim(),
@@ -44,6 +59,32 @@ interface OwnerNames {
 }
 
 type LinkedSupplier = { ref: string; name: string };
+
+const STALE_SCAN_DAYS = 3;
+
+/**
+ * What nobody has found out yet, or what its scans found. Not being validated isn't listed: a
+ * new register starts that way, and the register notes it under each asset's name.
+ */
+export function assetAttention(
+  asset: Pick<AssetRow, 'ownerId' | 'classification'>,
+  server: ServerSummary | undefined,
+  now = new Date(),
+) {
+  const attention: string[] = [];
+  if (server?.failing) {
+    attention.push(`${server.failing} ${server.failing === 1 ? 'check fails' : 'checks fail'}`);
+  }
+  if (server?.scanningSince) {
+    if (!server.lastScanAt) attention.push('No scan received yet');
+    else if (now.getTime() - new Date(server.lastScanAt).getTime() > STALE_SCAN_DAYS * 864e5) {
+      attention.push(`No scan since ${server.lastScanAt.slice(0, 10)}`);
+    }
+  }
+  if (!asset.ownerId) attention.push('No business owner');
+  if (!asset.classification) attention.push('Classification unknown');
+  return attention;
+}
 
 @Injectable()
 export class AssetsService {
@@ -66,23 +107,30 @@ export class AssetsService {
       )
       .groupBy(riskAssets.assetId)
       .as('open_risks');
-    const [rows, counts, links] = await Promise.all([
+    const [rows, counts, links, servers] = await Promise.all([
       this.rows(
         organizationId,
         state === 'active' ? isNull(assets.retiredAt) : isNotNull(assets.retiredAt),
       ).orderBy(asc(assets.name)),
       this.db.select().from(openRisks),
       this.suppliersOf(organizationId),
+      serverSummaries(this.db, organizationId),
     ]);
-    return rows.map((row) => ({
-      ...this.fields(row, links.get(row.asset.id) ?? []),
-      risks: counts.find((count) => count.assetId === row.asset.id)?.risks ?? 0,
-    }));
+    const now = new Date();
+    return rows.map((row) => {
+      const server = servers.get(row.asset.id);
+      return {
+        ...this.fields(row, links.get(row.asset.id) ?? []),
+        risks: counts.find((count) => count.assetId === row.asset.id)?.risks ?? 0,
+        server: server ?? null,
+        attention: state === 'active' ? assetAttention(row.asset, server, now) : [],
+      };
+    });
   }
 
   async get(organizationId: string, id: string) {
     const row = await this.find(organizationId, id);
-    const [linkedRisks, history, [{ everLinked }], links] = await Promise.all([
+    const [linkedRisks, history, [{ everLinked }], links, servers] = await Promise.all([
       this.db
         .select({ number: risks.number, title: risks.title })
         .from(riskAssets)
@@ -102,9 +150,13 @@ export class AssetsService {
         .from(riskAssets)
         .where(and(eq(riskAssets.organizationId, organizationId), eq(riskAssets.assetId, id))),
       this.suppliersOf(organizationId, id),
+      serverSummaries(this.db, organizationId, id),
     ]);
+    const server = servers.get(id);
     return {
       ...this.fields(row, links.get(id) ?? []),
+      server: server ?? null,
+      attention: row.asset.retiredAt ? [] : assetAttention(row.asset, server),
       // A risk points at it, even if that risk is closed, so it can only be retired.
       deletable: everLinked === 0,
       risks: linkedRisks.map((risk) => ({ ref: formatRiskRef(risk.number), title: risk.title })),
@@ -186,6 +238,8 @@ export class AssetsService {
         .set({ retiredAt: new Date(), retiredReason: reason })
         .where(and(eq(assets.organizationId, organizationId), eq(assets.id, id)));
       await this.unlinkSuppliers(tx, organizationId, id);
+      // A server that is out of use stops sending scans. Reinstating it needs a new token.
+      await removeScanToken(tx, organizationId, id);
       await recordEvent(tx, member, {
         action: 'asset.retired',
         recordType: 'asset',
@@ -252,6 +306,7 @@ export class AssetsService {
         .set({ deletedAt: new Date() })
         .where(and(eq(assets.organizationId, organizationId), eq(assets.id, id)));
       await this.unlinkSuppliers(tx, organizationId, id);
+      await removeScanToken(tx, organizationId, id);
       await recordEvent(tx, member, {
         action: 'asset.deleted',
         recordType: 'asset',
@@ -276,6 +331,7 @@ export class AssetsService {
       ownerName,
       technicalOwnerName,
       location: asset.location,
+      address: asset.address,
       validation: asset.validation,
       source: asset.source,
       notes: asset.notes,
@@ -306,6 +362,7 @@ export class AssetsService {
       technicalOwnerId: asset.technicalOwnerId,
       technicalOwnerName,
       location: asset.location,
+      address: asset.address,
       validation: asset.validation,
       source: asset.source,
       notes: asset.notes,

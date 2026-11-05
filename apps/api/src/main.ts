@@ -9,6 +9,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const server = app.getHttpAdapter().getInstance();
   app.setGlobalPrefix('api');
+  // Servers send their scans as text. See server-scans/script.ts.
+  app.useBodyParser('text', { limit: '10mb' });
   app.enableShutdownHooks();
 
   // The production image serves the web app from here, so it shares one address with the API.

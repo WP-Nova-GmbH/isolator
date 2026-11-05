@@ -40,16 +40,15 @@ export function TabNav({ label, items }: { label: string; items: TabNavItem[] })
 }
 
 /**
- * The search for a list filtered to one tab. The list's search, sort and page size stay as
- * they are, and it starts again on its first page.
+ * The search for a list filtered to one tab. The list's search, sort, page size and other
+ * filters stay as they are, and it starts again on its first page.
  */
 export function tabSearch(params: URLSearchParams, tab: string | null) {
-  const next = new URLSearchParams();
+  const next = new URLSearchParams(params);
+  next.delete('tab');
+  next.delete('page');
   if (tab !== null) next.set('tab', tab);
-  for (const key of ['q', 'sort', 'size']) {
-    const value = params.get(key);
-    if (value !== null) next.set(key, value);
-  }
+  next.sort();
   return next;
 }
 

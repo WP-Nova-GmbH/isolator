@@ -13,6 +13,7 @@ import { MembersModule } from './members/members.module';
 import { NonconformitiesModule } from './nonconformities/nonconformities.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { RisksModule } from './risks/risks.module';
+import { ServerScansModule } from './server-scans/server-scans.module';
 import { SoaModule } from './soa/soa.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -28,6 +29,7 @@ import { TasksModule } from './tasks/tasks.module';
     MembersModule,
     OrganizationsModule,
     AssetsModule,
+    ServerScansModule,
     RisksModule,
     SuppliersModule,
     IncidentsModule,

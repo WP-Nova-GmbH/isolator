@@ -16,6 +16,7 @@ import {
 } from './routes/accept-invite';
 import { AssetDetail, assetDetailAction, assetDetailLoader } from './routes/asset-detail';
 import { AssetNew, assetNewAction } from './routes/asset-new';
+import { AssetChecks, AssetPorts, AssetSoftware } from './routes/asset-server';
 import { Assets, assetsAction, assetsLoader } from './routes/assets';
 import { AuditFile, auditFileLoader } from './routes/audit-file';
 import { AuditTrail, auditTrailLoader } from './routes/audit-trail';
@@ -127,6 +128,12 @@ const routes: RouteObject[] = [
             loader: assetDetailLoader,
             action: assetDetailAction,
             element: <AssetDetail />,
+            // The server scan's tabs. A form inside a tab posts to it, so each shares the action.
+            children: [
+              { index: true, action: assetDetailAction, element: <AssetChecks /> },
+              { path: 'software', action: assetDetailAction, element: <AssetSoftware /> },
+              { path: 'ports', action: assetDetailAction, element: <AssetPorts /> },
+            ],
           },
           {
             path: 'suppliers',

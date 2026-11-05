@@ -1,0 +1,40 @@
+{
+  "name": "isolator-agent",
+  "version": "0.1.0",
+  "description": "Sends a server's operating system, software, open ports and settings to Isolator, the ISMS for ISO/IEC 27001.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WP-Nova-GmbH/isolator.git",
+    "directory": "packages/agent"
+  },
+  "keywords": [
+    "isolator",
+    "iso27001",
+    "isms",
+    "security",
+    "agent"
+  ],
+  "type": "commonjs",
+  "bin": {
+    "isolator-agent": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsx scripts/copy-scan-script.mts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

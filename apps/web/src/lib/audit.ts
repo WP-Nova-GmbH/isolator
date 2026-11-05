@@ -158,6 +158,9 @@ function describeAssetChange(before: Value, after: Value) {
     changes.push(ownerChange('Technical owner', after.technicalOwnerName));
   }
   if (changed('location')) changes.push('Locations changed');
+  if (changed('address')) {
+    changes.push(after.address ? `Address changed to ${String(after.address)}` : 'Address removed');
+  }
   // Only in events from before an asset could have several Suppliers.
   if (changed('supplierRef')) {
     changes.push(after.supplierRef ? `Supplier changed to ${String(after.supplierRef)}` : 'Supplier removed');
@@ -340,6 +343,12 @@ export function describeEvent({ action, recordLabel, before, after }: AuditEvent
       return describeReturn('Asset reinstated', after);
     case 'asset.deleted':
       return 'Asset deleted';
+    case 'asset.scan_set_up':
+      return 'Server scan set up';
+    case 'asset.scan_token_renewed':
+      return 'New scan token made: the old one stopped working';
+    case 'asset.scan_stopped':
+      return 'Server scan stopped';
     case 'file.refused':
       return `Upload refused by the virus scanner: ${String(after!.signature)}`;
     case 'incident.reported':

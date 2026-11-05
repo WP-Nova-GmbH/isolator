@@ -268,6 +268,12 @@ If `verify-full` fails with `unable to verify the first certificate`, give Isola
 
 The host name in `DATABASE_URL` must match the database's certificate.
 
+### Server scans
+
+Servers send their scans to `APP_URL` themselves ([ADR 0008](adr/0008-servers-send-their-own-scans.md)), so every server you scan must reach that address over HTTPS. Isolator needs no access to the servers. If your proxy limits who can reach Isolator, let the servers reach `/api/server-scan/` too. Set it up on a server asset's page under **Server scan**.
+
+The agent comes from npm (`isolator-agent`), so a server needs to reach the npm registry once, to install it. Each agent checks in once a minute.
+
 ## Using another proxy
 
 Remove the `caddy` service, publish `127.0.0.1:3000:3000` on `isolator`, and point your proxy there. The proxy must:
@@ -289,6 +295,17 @@ npm run create-docker-image -- --push
 `npm run release` picks the version from the commits since the last `isolator-*` tag, updates `CHANGELOG.md`, then commits and tags. `fix` raises the patch version, `feat` the minor version, and "breaking change" in a commit body the major version. Other types don't start a release. Use `npm run release -- --releaseAs=patch` to choose, or `--dry-run` to preview.
 
 The second command builds amd64 and arm64, and publishes them as that version and `latest`. Publishing doesn't change any server: [upgrade](#upgrading) each one yourself. Publishing the same version again replaces it.
+
+### Publishing the agent
+
+The Isolator agent has a version of its own. When `packages/agent` or the scan script changed, raise the version in `packages/agent/package.json`, then publish it from a machine logged in to npm as an owner of `isolator-agent`:
+
+```sh
+npm run build -w isolator-agent
+npm publish -w isolator-agent
+```
+
+The build copies the scan script from the API, so publish from the same commit as the release. Servers keep the agent they installed until someone runs the install command again.
 
 ### Build your own image
 
