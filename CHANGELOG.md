@@ -1,3 +1,7 @@
+# 1.4.0 (2026-11-06)
+## Features
+- __api,web:__ show Word files and a Document's file in the page (3a15f6f)
+- __web,isowatch:__ publish the agent to npm as @wp-nova/isowatch (f1b058c)
 # 1.3.0 (2026-11-05)
 ## Features
 - __api,web,agent:__ scan servers with the Isolator agent, and filter assets (756b850)
