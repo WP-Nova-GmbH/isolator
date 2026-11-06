@@ -50,9 +50,10 @@ function systemctl(...args: string[]) {
   execFileSync('systemctl', args, { stdio: 'inherit' });
 }
 
-export function requireRoot(command: string) {
+/** Stops a command that needs root, and says how to run it as root. */
+export function requireRoot(asRoot: string) {
   if (process.getuid?.() !== 0) {
-    throw new Error(`Run ${command} as root, for example with sudo.`);
+    throw new Error(`This needs root. Run: ${asRoot}`);
   }
 }
 

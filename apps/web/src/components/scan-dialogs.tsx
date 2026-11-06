@@ -48,7 +48,8 @@ function SetupCommands({ token }: { token: string }) {
       </p>
       <Command
         label="Install isowatch"
-        command={`sudo npx --yes ${__ISOWATCH__} install ${origin} ${token}`}
+        // env keeps the user's PATH, which sudo resets: Node.js installed with nvm is found too.
+        command={`sudo env "PATH=$PATH" npx --yes ${__ISOWATCH__} install ${origin} ${token}`}
       />
       <p className="text-muted-foreground">
         Copy the token now: you won’t see it again here. To see what a scan sends without sending

@@ -7,10 +7,12 @@ isowatch is the agent that sends a Linux server's scans to [Isolator](https://gi
 In Isolator, open the server's asset and choose **Server scan → Set up scan**. Isolator shows a token once, and the command to run on the server, with the isowatch version that belongs to that Isolator:
 
 ```sh
-sudo npx --yes @wp-nova/isowatch@0.1.0 install https://isolator.example.com isc_…
+sudo env "PATH=$PATH" npx --yes @wp-nova/isowatch@0.1.0 install https://isolator.example.com isc_…
 ```
 
 This checks the token with Isolator, copies the agent to `/opt/isowatch`, saves the address and token in `/etc/isowatch.json` (readable by root only), and starts the `isowatch` systemd service. It also adds the `isowatch` command. It needs Node.js 18 or later, and a server with dpkg or rpm.
+
+`sudo` resets `PATH`, so `env "PATH=$PATH"` hands it yours. Without it, `sudo npx` finds no `npx` when Node.js is installed for your user only, such as with nvm. The service keeps running with the Node.js that installed it. If you remove that version later, install isowatch again.
 
 The token can also come from `ISOLATOR_TOKEN` instead of the command line.
 

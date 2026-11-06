@@ -4,11 +4,11 @@ import { createDaemon, jitter } from './daemon';
 import { install, requireRoot, uninstall } from './install';
 import { checkIn, sendReport, TokenRefused, type AgentConfig } from './isolator';
 import { collect } from './scan';
-import { VERSION } from './version';
+import { INSTALL_COMMAND, VERSION } from './version';
 
 const USAGE = `isowatch ${VERSION}: sends this server's scans to Isolator.
 
-  sudo npx --yes @wp-nova/isowatch@${VERSION} install <Isolator address> <token>
+  ${INSTALL_COMMAND}
       Checks the token, installs isowatch as a service and starts it. The token comes from
       the asset's page in Isolator, under Server scan. It can also be given as ISOLATOR_TOKEN.
 
@@ -44,7 +44,7 @@ async function main(args: string[]) {
   const [command, ...rest] = args;
   switch (command) {
     case 'install': {
-      requireRoot('install');
+      requireRoot(INSTALL_COMMAND);
       const [url, token = process.env.ISOLATOR_TOKEN] = rest;
       const config = agentConfig(url, token);
       if (config.url.startsWith('http://')) {
@@ -75,7 +75,7 @@ async function main(args: string[]) {
       await run(readConfig());
       return;
     case 'uninstall':
-      requireRoot('uninstall');
+      requireRoot('sudo isowatch uninstall');
       uninstall(log);
       return;
     case '--version':

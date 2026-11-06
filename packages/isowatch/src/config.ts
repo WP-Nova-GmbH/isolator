@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { AgentConfig } from './isolator';
+import { INSTALL_COMMAND } from './version';
 
 export const CONFIG_PATH = '/etc/isowatch.json';
 
@@ -38,7 +39,7 @@ export function readConfig(path = CONFIG_PATH): AgentConfig {
     text = readFileSync(path, 'utf8');
   } catch {
     throw new Error(
-      `No settings in ${path}. Install isowatch first: sudo npx --yes @wp-nova/isowatch install <address> <token>`,
+      `No settings in ${path}. Install isowatch first: ${INSTALL_COMMAND}`,
     );
   }
   const parsed = JSON.parse(text) as { url?: unknown; token?: unknown };
