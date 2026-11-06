@@ -14,7 +14,7 @@ browser ── HTTPS ──> Caddy ──> isolator container ──> your Postg
 - A Linux server with Docker and Docker Compose. 1 vCPU and 2 GB of RAM are plenty, because Isolator uses about 200 MB. Virus scanning needs more, see [below](#virus-scanning).
 - Postgres 17 that the server can reach.
 - A domain pointing at the server, with ports 80 and 443 open.
-- A [Clerk](https://clerk.com) application with a production instance on a domain whose DNS you control. The server must reach `api.clerk.com`, and nobody can sign in while Clerk is down.
+- A [Clerk](https://clerk.com) application with a production instance on a domain whose DNS you control, with sign-in by email verification code turned on. The server must reach `api.clerk.com`, and nobody can sign in while Clerk is down.
 - Access to the image. WP Nova publishes it to `wp-containerz.cr.de-fra.ionos.com/isolator`, which needs a token with pull access. Without one, [build your own](#build-your-own-image).
 
 ## 1. Prepare Postgres
@@ -171,7 +171,7 @@ The first version on Clerk deletes passwords and sessions from the database for 
 2. Add `APP_URL`, `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` to `isolator.env`, and remove `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET`.
 3. Change the `Content-Security-Policy` in your `Caddyfile` to the one above.
 
-After the upgrade everyone signs in again through Clerk, creating an account with the email they used before. Once Clerk has verified that address they're back in their Organizations, and the Operator stays the Operator. Someone who uses a different address starts as a new person with no Organization.
+When the new version starts, it opens a Clerk account for the Operator and every Member, under the address Isolator has for them, without a password. They sign in with that address and a code Clerk emails there, and are back in their Organizations, without signing up again or a new invitation. The Operator stays the Operator. Someone who signs in with a different address starts as a new person with no Organization.
 
 ## Backups
 
@@ -336,6 +336,7 @@ Leave `DOCKER_REGISTRY` unset and the image is called `isolator:<version>`. `--a
 | A PDF or image shows an empty box, but downloads fine | The `Content-Security-Policy` lacks `blob:` in `img-src` or `frame-src`. See [Viewing files in the browser](#viewing-files-in-the-browser). |
 | The first page after a break takes several seconds, later ones are quick | `CLERK_JWT_KEY` isn't set, and the connection from the server to Clerk is slow. Set it. |
 | Someone signs in and has no Organization | They used a different address from the one they were invited with. |
+| Logs say `Couldn't open a Clerk account for user …` | Clerk refused it, and the rest of the message says why, often that sign-in by email code is off. Fix that and restart: each start tries again. |
 | Every upload fails with `The virus scanner isn't reachable` | `CLAMAV_HOST` is set, but ClamAV isn't running or is still starting. |
 | A file says `This file is stored in S3, but this install has no S3 settings` | `S3_BUCKET` was removed. Set it again. |
 | Lost the setup token | `docker compose logs isolator` shows it. Restarting prints a new one. |

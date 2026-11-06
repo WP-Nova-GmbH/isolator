@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { AssetsController } from '../assets/assets.controller';
-import type { Auth, AuthSession, Person } from '../auth/auth';
+import { openClerkAccounts, type Auth, type AuthSession, type Person } from '../auth/auth';
 import { createDb } from '../db/client';
 import { members, organizations, sessions, users } from '../db/schema';
 import { SuppliersController } from '../suppliers/suppliers.controller';
@@ -21,9 +21,21 @@ import {
 const { db, client } = createDb(testDatabaseUrl());
 const signedIn = new Map<string, AuthSession>();
 const people = new Map<string, Person>();
+/**
+ * What Clerk answers when asked to open an account for an address: its id, or an error. Any other
+ * address gets null, as if Clerk had it already, so no test links another test file's people.
+ */
+const opening = new Map<string, string | Error>();
+const asked: { name: string; email: string }[] = [];
 const auth: Auth = {
   session: async (authorization) => signedIn.get(authorization ?? '') ?? null,
   person: async (clerkUserId) => people.get(clerkUserId)!,
+  openAccount: async (person) => {
+    asked.push(person);
+    const answer = opening.get(person.email);
+    if (answer instanceof Error) throw answer;
+    return answer ?? null;
+  },
 };
 const memberGuard = new MemberGuard(auth, db, new Reflector());
 const userGuard = new UserGuard(auth, db);
@@ -305,5 +317,59 @@ describe('a first sign-in', () => {
     const authorization = signIn();
     const results = await Promise.all([1, 2, 3, 4].map(() => signedInUser(authorization)));
     expect(new Set(results.map(({ id }) => id)).size).toBe(1);
+  });
+});
+
+describe('opening Clerk accounts for people from before Clerk', () => {
+  async function memberFromBefore(name: string) {
+    const [user] = await db.insert(users).values({ name, email: email() }).returning();
+    const member = await join(user.id);
+    return { user, member };
+  }
+
+  it('opens one under the address Isolator has, so a Member signs in without signing up', async () => {
+    const { user, member } = await memberFromBefore('Jonas Weber');
+    const clerkUserId = randomUUID();
+    opening.set(user.email, clerkUserId);
+
+    await openClerkAccounts(auth, db);
+
+    expect(asked).toContainEqual({ name: 'Jonas Weber', email: user.email });
+    const [row] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(row.clerkUserId).toBe(clerkUserId);
+    const { request, context } = requestWith(signIn({ clerkUserId, email: user.email }));
+    await memberGuard.canActivate(context);
+    expect(request.member?.id).toBe(member.id);
+  });
+
+  it('leaves out people who can no longer open anything', async () => {
+    const { user: left, member } = await memberFromBefore('Left');
+    await db
+      .update(members)
+      .set({ removedAt: new Date(), removedReason: 'Left' })
+      .where(eq(members.id, member.id));
+    const [nobody] = await db.insert(users).values({ name: 'Nobody', email: email() }).returning();
+    opening.set(left.email, randomUUID());
+    opening.set(nobody.email, randomUUID());
+
+    await openClerkAccounts(auth, db);
+
+    const addresses = asked.map(({ email }) => email);
+    expect(addresses).not.toContain(left.email);
+    expect(addresses).not.toContain(nobody.email);
+  });
+
+  it('carries on past someone Clerk refuses, who stays waiting for the next try', async () => {
+    const { user: refused } = await memberFromBefore('Refused');
+    const { user: next } = await memberFromBefore('Next');
+    opening.set(refused.email, new Error('Clerk is down'));
+    opening.set(next.email, randomUUID());
+
+    const { failed } = await openClerkAccounts(auth, db);
+
+    expect(failed).toContainEqual({ userId: refused.id, error: expect.any(Error) });
+    const rows = await db.select().from(users).where(inArray(users.id, [refused.id, next.id]));
+    expect(rows.find(({ id }) => id === refused.id)?.clerkUserId).toBeNull();
+    expect(rows.find(({ id }) => id === next.id)?.clerkUserId).toBe(opening.get(next.email));
   });
 });

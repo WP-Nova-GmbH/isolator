@@ -43,7 +43,7 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    // Clerk holds sign-in. Empty until someone added before Clerk first signs in.
+    // Clerk holds sign-in. Empty for someone from before Clerk until the API opens their account.
     clerkUserId: text('clerk_user_id').unique(),
     name: text('name').notNull(),
     // A copy of what Clerk has, which is what keeps addresses unique.
