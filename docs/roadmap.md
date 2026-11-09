@@ -46,6 +46,7 @@ Isolator has to carry an ISMS from nothing to a certificate and beyond. The phas
 ## Later
 
 - [x] Server scans: OS, installed software, waiting updates, open ports and basic configuration checks on Linux servers, sent by isowatch, the Isolator agent from npm, or a shell script ([ADR 0008](adr/0008-servers-send-their-own-scans.md))
+- [x] Repository scans: dependencies, their versions and open Dependabot alerts of a software asset's GitHub repository, read daily through the Isolator GitHub App ([ADR 0009](adr/0009-repositories-are-read-through-a-github-app.md))
 - [ ] Scan framework: background workers, findings → risks/evidence (principles in [scans.md](scans.md))
 - [ ] First integrations: Microsoft 365 / Entra ID, Google Workspace, AWS, external attack surface
 - [ ] AI-drafted proposals for recurring risk assessments

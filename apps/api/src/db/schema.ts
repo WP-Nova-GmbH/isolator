@@ -19,6 +19,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AuditAction, AuditRecordType, AuditValue } from '../audit/audit-trail';
 import type { RegisterEntry } from '../risks/risk-decision';
+import type { RepositoryFacts } from '../repository-scans/facts';
 import type { ServerFacts } from '../server-scans/report';
 
 const timestamps = {
@@ -590,19 +591,89 @@ export const scanTokens = pgTable(
   ],
 );
 
-// One scan a server sent. Only an asset's latest scan keeps everything it reported (`facts`);
-// older ones keep their summary and the result of each check.
+// A GitHub account or organization that installed the Isolator GitHub App, connected to this
+// Organization by an Administrator. Isolator reads its repositories with the App's own key, so
+// no GitHub credential is stored. See docs/adr/0009-repositories-are-read-through-a-github-app.md.
+export const githubInstallations = pgTable(
+  'github_installations',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    // GitHub's ID for the installation.
+    installationId: bigint('installation_id', { mode: 'number' }).notNull(),
+    // The GitHub account it is installed on, such as "wp-nova".
+    account: text('account').notNull(),
+    // "Organization" or "User", as GitHub names them.
+    accountType: text('account_type').notNull(),
+    connectedBy: uuid('connected_by').notNull(),
+    connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.installationId] }),
+    foreignKey({
+      name: 'github_installations_connected_by_fk',
+      columns: [t.organizationId, t.connectedBy],
+      foreignColumns: [members.organizationId, members.id],
+    }),
+  ],
+);
+
+// The GitHub repository holding a software asset's source code. One per asset.
+export const assetRepositories = pgTable(
+  'asset_repositories',
+  {
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    installationId: bigint('installation_id', { mode: 'number' }).notNull(),
+    // GitHub's ID for the repository, which stays the same when it is renamed or moved.
+    repositoryId: bigint('repository_id', { mode: 'number' }).notNull(),
+    // "owner/name" as GitHub last named it.
+    fullName: text('full_name').notNull(),
+    linkedBy: uuid('linked_by').notNull(),
+    linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().defaultNow(),
+    // When a Member last asked for a scan now.
+    scanRequestedAt: timestamp('scan_requested_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.assetId] }),
+    foreignKey({
+      name: 'asset_repositories_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
+    }).onDelete('cascade'),
+    // Disconnecting a GitHub account unlinks its repositories.
+    foreignKey({
+      name: 'asset_repositories_installation_fk',
+      columns: [t.organizationId, t.installationId],
+      foreignColumns: [githubInstallations.organizationId, githubInstallations.installationId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'asset_repositories_linked_by_fk',
+      columns: [t.organizationId, t.linkedBy],
+      foreignColumns: [members.organizationId, members.id],
+    }),
+  ],
+);
+
+// Where a scan's facts came from: a server that sent them, or a repository Isolator read on GitHub.
+export const scanSource = pgEnum('scan_source', ['server', 'repository']);
+
+// One scan of an asset. Only an asset's latest scan of each source keeps everything it found
+// (`facts`); older ones keep their summary and the result of each check.
 export const scans = pgTable(
   'scans',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     organizationId: uuid('organization_id').notNull(),
     assetId: uuid('asset_id').notNull(),
+    source: scanSource('source').notNull().default('server'),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
     // The operating system as the server names it, such as "Ubuntu 24.04.1 LTS".
     os: text('os'),
+    // Installed packages on a server, dependencies in a repository.
     packageCount: integer('package_count').notNull().default(0),
-    facts: jsonb('facts').$type<ServerFacts>(),
+    facts: jsonb('facts').$type<ServerFacts | RepositoryFacts>(),
     results: jsonb('results').$type<Record<string, FindingStatusValue>>().notNull(),
   },
   (t) => [
@@ -626,7 +697,8 @@ export const findings = pgTable(
   {
     organizationId: uuid('organization_id').notNull(),
     assetId: uuid('asset_id').notNull(),
-    // A check's ID never changes meaning. See server-scans/checks.ts.
+    // A check's ID never changes meaning. See server-scans/checks.ts and
+    // repository-scans/checks.ts.
     checkId: text('check_id').notNull(),
     status: findingStatus('status').notNull(),
     // What the check found, such as "PermitRootLogin is yes".

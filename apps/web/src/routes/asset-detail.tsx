@@ -28,20 +28,23 @@ import {
   serverTypes,
   validationLabels,
   type AssetDetail as Asset,
+  type RepositoryScan,
   type ServerScan,
 } from '@/lib/assets';
 import { historyItems } from '@/lib/audit';
 import { usePermissions } from '@/lib/members';
 import type { Supplier } from '@/lib/suppliers';
+import { RepositorySection } from './asset-repository';
 import { ServerSection } from './asset-server';
 
 export async function assetDetailLoader({ params }: LoaderFunctionArgs) {
-  const [asset, suppliers, scan] = await Promise.all([
+  const [asset, suppliers, scan, repositoryScan] = await Promise.all([
     api<Asset>(`/assets/${params.id}`),
     api<Supplier[]>('/suppliers'),
     api<ServerScan>(`/assets/${params.id}/scan`),
+    api<RepositoryScan>(`/assets/${params.id}/repository`),
   ]);
-  return { asset, suppliers, scan };
+  return { asset, suppliers, scan, repositoryScan };
 }
 
 export async function assetDetailAction({ request, params }: ActionFunctionArgs) {
@@ -77,6 +80,18 @@ export async function assetDetailAction({ request, params }: ActionFunctionArgs)
         return api(`${path}/scan/request`, { method: 'POST' });
       case 'stop-scan':
         return api(`${path}/scan/token`, { method: 'DELETE' });
+      case 'link-repository': {
+        // "installationId:repositoryId", from the repositories the connected accounts can read.
+        const [installationId, repositoryId] = String(form.get('repository') ?? '').split(':');
+        return api(`${path}/repository`, {
+          method: 'PUT',
+          body: { installationId, repositoryId },
+        });
+      }
+      case 'unlink-repository':
+        return api(`${path}/repository`, { method: 'DELETE' });
+      case 'repository-scan-now':
+        return api(`${path}/repository/scan`, { method: 'POST' });
       case 'retire':
         return api(`${path}/retirement`, { method: 'POST', body: { reason } });
       case 'reinstate':
@@ -120,7 +135,7 @@ function lifecycleProps(asset: Asset) {
 }
 
 export function AssetDetail() {
-  const { asset, suppliers, scan } = useLoaderData<typeof assetDetailLoader>();
+  const { asset, suppliers, scan, repositoryScan } = useLoaderData<typeof assetDetailLoader>();
   const result = useActionData<typeof assetDetailAction>();
   const retired = asset.retiredAt !== null;
   const { canEdit } = usePermissions();
@@ -129,6 +144,8 @@ export function AssetDetail() {
   // A server, or anything that was ever scanned.
   const server =
     serverTypes.includes(asset.type) || asset.address !== '' || asset.server !== null;
+  // Software, or anything that was ever linked to a repository.
+  const sourceCode = asset.type === 'software' || asset.repository !== null;
 
   return (
     <>
@@ -200,6 +217,10 @@ export function AssetDetail() {
             </Fact>
           </Facts>
         </section>
+
+        {sourceCode && (
+          <RepositorySection asset={asset} scan={repositoryScan} locked={locked} />
+        )}
 
         {server && <ServerSection asset={asset} scan={scan} locked={locked} />}
 

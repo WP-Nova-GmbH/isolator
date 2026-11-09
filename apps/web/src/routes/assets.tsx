@@ -19,6 +19,7 @@ import { api } from '@/lib/api';
 import {
   assetTypeLabels,
   classificationLabels,
+  repositoryScanState,
   scanState,
   type Asset,
 } from '@/lib/assets';
@@ -159,6 +160,42 @@ const serverColumns = column.columns([
   ownerColumn,
 ]);
 
+/** The Repositories filter shows what Isolator found in each one's source code. */
+const repositoryColumns = column.columns([
+  // The repository is part of the value, so the search finds software by its repository too.
+  column.accessor((asset) => `${asset.name} ${asset.repository?.fullName ?? ''}`.trim(), {
+    id: 'name',
+    header: 'Software',
+    meta: { className: mainCell },
+    cell: ({ row: { original: asset } }) => (
+      <>
+        <RecordLink to={`/assets/${asset.id}/repository`}>{asset.name}</RecordLink>
+        {asset.repository?.fullName && (
+          <div className="font-mono text-xs text-muted-foreground">
+            {asset.repository.fullName}
+          </div>
+        )}
+      </>
+    ),
+  }),
+  column.accessor((asset) => asset.repository?.lastScanAt?.slice(0, 10), {
+    id: 'scanned',
+    header: 'Last scan',
+    meta: { className: dataCell },
+    cell: ({ getValue }) => getValue() ?? <NoValue>Never</NoValue>,
+  }),
+  column.accessor((asset) => asset.repository?.failing, {
+    id: 'checks',
+    header: 'Checks',
+    enableGlobalFilter: false,
+    cell: ({ row: { original: asset } }) => {
+      const { state, label } = repositoryScanState(asset.repository!);
+      return <StateBadge kind="scan" state={state} label={label || undefined} />;
+    },
+  }),
+  ownerColumn,
+]);
+
 const retiredColumns = column.columns([
   column.accessor('name', {
     header: 'Asset',
@@ -224,6 +261,7 @@ const emptyTexts: Record<string, string> = {
   all: 'No assets yet. Add the first one.',
   attention: 'Every asset is in order.',
   servers: 'No servers yet. Give an asset an IP address or hostname, or set up its scan.',
+  repositories: 'No software is linked to a repository yet. Link one on a software asset’s page.',
 };
 
 export function Assets() {
@@ -237,7 +275,7 @@ export function Assets() {
   const owner = useFilterValue('owner', owners);
 
   // The selects narrow the register first; the tabs and their counts then split what is left.
-  const { filtered, needsAttention, servers } = useMemo(() => {
+  const { filtered, needsAttention, servers, repositories } = useMemo(() => {
     const filtered = assets.filter(
       (asset) =>
         (!type || asset.type === type) &&
@@ -249,6 +287,7 @@ export function Assets() {
       filtered,
       needsAttention: filtered.filter((asset) => asset.attention.length > 0),
       servers: filtered.filter(isServer),
+      repositories: filtered.filter((asset) => asset.repository !== null),
     };
   }, [assets, type, classification, owner]);
 
@@ -256,13 +295,16 @@ export function Assets() {
     { value: 'all', label: 'All', count: filtered.length },
     { value: 'attention', label: 'Needs attention', count: needsAttention.length },
     { value: 'servers', label: 'Servers', count: servers.length },
+    { value: 'repositories', label: 'Repositories', count: repositories.length },
   ]);
   const [shown, shownColumns] =
     value === 'attention'
       ? [needsAttention, attentionColumns]
       : value === 'servers'
         ? [servers, serverColumns]
-        : [filtered, columns];
+        : value === 'repositories'
+          ? [repositories, repositoryColumns]
+          : [filtered, columns];
 
   const scanned = assets.filter((asset) => asset.server?.lastScanAt);
   const failing = scanned.filter((asset) => asset.server!.failing > 0);

@@ -12,6 +12,11 @@ import { DB, type Database } from '../db/db.module';
 import { assetSuppliers, assets, members, riskAssets, risks, suppliers, users } from '../db/schema';
 import type { CurrentMember } from '../members/current-member';
 import { canOwn, optionalOwnerNameOf, ownerOnReturn } from '../members/owner-name';
+import {
+  removeRepositoryLink,
+  repositorySummaries,
+  type RepositorySummary,
+} from '../repository-scans/repository-scans.service';
 import { formatRiskRef } from '../risks/risk-decision';
 import {
   removeScanToken,
@@ -62,6 +67,9 @@ type LinkedSupplier = { ref: string; name: string };
 
 const STALE_SCAN_DAYS = 3;
 
+const stale = (lastScanAt: string, now: Date) =>
+  now.getTime() - new Date(lastScanAt).getTime() > STALE_SCAN_DAYS * 864e5;
+
 /**
  * What nobody has found out yet, or what its scans found. Not being validated isn't listed: a
  * new register starts that way, and the register notes it under each asset's name.
@@ -70,6 +78,7 @@ export function assetAttention(
   asset: Pick<AssetRow, 'ownerId' | 'classification'>,
   server: ServerSummary | undefined,
   now = new Date(),
+  repository?: RepositorySummary,
 ) {
   const attention: string[] = [];
   if (server?.failing) {
@@ -77,9 +86,18 @@ export function assetAttention(
   }
   if (server?.scanningSince) {
     if (!server.lastScanAt) attention.push('No scan received yet');
-    else if (now.getTime() - new Date(server.lastScanAt).getTime() > STALE_SCAN_DAYS * 864e5) {
+    else if (stale(server.lastScanAt, now)) {
       attention.push(`No scan since ${server.lastScanAt.slice(0, 10)}`);
     }
+  }
+  if (repository?.failing) {
+    attention.push(
+      `${repository.failing} repository ${repository.failing === 1 ? 'check fails' : 'checks fail'}`,
+    );
+  }
+  // Isolator scans a linked repository daily itself, so an old scan means GitHub didn't answer.
+  if (repository?.linkedSince && repository.lastScanAt && stale(repository.lastScanAt, now)) {
+    attention.push(`No repository scan since ${repository.lastScanAt.slice(0, 10)}`);
   }
   if (!asset.ownerId) attention.push('No business owner');
   if (!asset.classification) attention.push('Classification unknown');
@@ -107,7 +125,7 @@ export class AssetsService {
       )
       .groupBy(riskAssets.assetId)
       .as('open_risks');
-    const [rows, counts, links, servers] = await Promise.all([
+    const [rows, counts, links, servers, repositories] = await Promise.all([
       this.rows(
         organizationId,
         state === 'active' ? isNull(assets.retiredAt) : isNotNull(assets.retiredAt),
@@ -115,48 +133,57 @@ export class AssetsService {
       this.db.select().from(openRisks),
       this.suppliersOf(organizationId),
       serverSummaries(this.db, organizationId),
+      repositorySummaries(this.db, organizationId),
     ]);
     const now = new Date();
     return rows.map((row) => {
       const server = servers.get(row.asset.id);
+      const repository = repositories.get(row.asset.id);
       return {
         ...this.fields(row, links.get(row.asset.id) ?? []),
         risks: counts.find((count) => count.assetId === row.asset.id)?.risks ?? 0,
         server: server ?? null,
-        attention: state === 'active' ? assetAttention(row.asset, server, now) : [],
+        repository: repository ?? null,
+        attention: state === 'active' ? assetAttention(row.asset, server, now, repository) : [],
       };
     });
   }
 
   async get(organizationId: string, id: string) {
     const row = await this.find(organizationId, id);
-    const [linkedRisks, history, [{ everLinked }], links, servers] = await Promise.all([
-      this.db
-        .select({ number: risks.number, title: risks.title })
-        .from(riskAssets)
-        .innerJoin(risks, eq(risks.id, riskAssets.riskId))
-        .where(
-          and(
-            eq(riskAssets.organizationId, organizationId),
-            eq(riskAssets.assetId, id),
-            isNull(risks.closedAt),
-            isNull(risks.deletedAt),
-          ),
-        )
-        .orderBy(asc(risks.number)),
-      this.trail.forRecord(organizationId, id),
-      this.db
-        .select({ everLinked: count() })
-        .from(riskAssets)
-        .where(and(eq(riskAssets.organizationId, organizationId), eq(riskAssets.assetId, id))),
-      this.suppliersOf(organizationId, id),
-      serverSummaries(this.db, organizationId, id),
-    ]);
+    const [linkedRisks, history, [{ everLinked }], links, servers, repositories] =
+      await Promise.all([
+        this.db
+          .select({ number: risks.number, title: risks.title })
+          .from(riskAssets)
+          .innerJoin(risks, eq(risks.id, riskAssets.riskId))
+          .where(
+            and(
+              eq(riskAssets.organizationId, organizationId),
+              eq(riskAssets.assetId, id),
+              isNull(risks.closedAt),
+              isNull(risks.deletedAt),
+            ),
+          )
+          .orderBy(asc(risks.number)),
+        this.trail.forRecord(organizationId, id),
+        this.db
+          .select({ everLinked: count() })
+          .from(riskAssets)
+          .where(and(eq(riskAssets.organizationId, organizationId), eq(riskAssets.assetId, id))),
+        this.suppliersOf(organizationId, id),
+        serverSummaries(this.db, organizationId, id),
+        repositorySummaries(this.db, organizationId, id),
+      ]);
     const server = servers.get(id);
+    const repository = repositories.get(id);
     return {
       ...this.fields(row, links.get(id) ?? []),
       server: server ?? null,
-      attention: row.asset.retiredAt ? [] : assetAttention(row.asset, server),
+      repository: repository ?? null,
+      attention: row.asset.retiredAt
+        ? []
+        : assetAttention(row.asset, server, new Date(), repository),
       // A risk points at it, even if that risk is closed, so it can only be retired.
       deletable: everLinked === 0,
       risks: linkedRisks.map((risk) => ({ ref: formatRiskRef(risk.number), title: risk.title })),
@@ -240,6 +267,8 @@ export class AssetsService {
       await this.unlinkSuppliers(tx, organizationId, id);
       // A server that is out of use stops sending scans. Reinstating it needs a new token.
       await removeScanToken(tx, organizationId, id);
+      // Software out of use isn't scanned either. Reinstating it needs its repository linked again.
+      await removeRepositoryLink(tx, organizationId, id);
       await recordEvent(tx, member, {
         action: 'asset.retired',
         recordType: 'asset',
@@ -307,6 +336,7 @@ export class AssetsService {
         .where(and(eq(assets.organizationId, organizationId), eq(assets.id, id)));
       await this.unlinkSuppliers(tx, organizationId, id);
       await removeScanToken(tx, organizationId, id);
+      await removeRepositoryLink(tx, organizationId, id);
       await recordEvent(tx, member, {
         action: 'asset.deleted',
         recordType: 'asset',

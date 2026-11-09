@@ -1,6 +1,6 @@
 # Scans
 
-This page collects the principles scans are built on. Whatever turns out hard to reverse becomes an ADR when we build it. The first scan is the Server scan ([ADR 0008](adr/0008-servers-send-their-own-scans.md)): isowatch, the Isolator agent on the server, sends its facts, and the API checks them. See "Server scans" below.
+This page collects the principles scans are built on. Whatever turns out hard to reverse becomes an ADR when we build it. The first scan is the Server scan ([ADR 0008](adr/0008-servers-send-their-own-scans.md)): isowatch, the Isolator agent on the server, sends its facts, and the API checks them. The second is the Repository scan ([ADR 0009](adr/0009-repositories-are-read-through-a-github-app.md)): Isolator reads a software asset's GitHub repository through the Isolator GitHub App. See "Server scans" and "Repository scans" below.
 
 To learn how a mature scanner is put together, we studied [Prowler](https://github.com/prowler-cloud/prowler) 5.47.0, an Apache-2.0 scanner for cloud and SaaS configuration. We build our own and copy no code or data from it. That includes its compliance mapping files, whose control descriptions read close to the ISO text.
 
@@ -90,7 +90,7 @@ The first scan we built, for Linux servers with dpkg or rpm ([ADR 0008](adr/0008
 
 - **Checks** live in `apps/api/src/server-scans/checks.ts`, each with a stable ID, a severity, its Annex A references and a remedy in our own words: the operating system still gets security updates, no security updates are waiting, updates install automatically, no update waits for a restart, SSH refuses root and passwords, a firewall filters incoming connections, databases listen only on the server, no unencrypted remote access, the clock is synchronized.
 - **Read-only access**: the script only reads, the agent's service sees the file system read-only, and Isolator holds no credential for the server. It needs root for the SSH server's settings and the firewall; without root those checks couldn't run.
-- **Background jobs**: none needed yet. The agent asks Isolator whether a scan is due, so Isolator schedules nothing itself.
+- **Background jobs**: none needed. The agent asks Isolator whether a scan is due, so Isolator schedules nothing itself for servers.
 - **Couldn't run** is its own result, for example when the package lists were last downloaded weeks ago, or the operating system isn't in `os-lifecycle.ts`.
 - **Identity**: one Finding per asset and check, with the date it started failing. Each scan keeps every check's result.
 - **The script never needs updating for a new check**: it sends raw command output, and `report.ts` reads it. The agent's build copies the script from `apps/api/src/server-scans/script.ts`, so both collect the same way.
@@ -98,6 +98,18 @@ The first scan we built, for Linux servers with dpkg or rpm ([ADR 0008](adr/0008
 
 Not built yet: linking checks to SoA entries, muting, keeping a scan as Evidence, proposing risks or Tasks, Windows and macOS.
 
+## Repository scans
+
+The second scan we built, for software whose source code is on GitHub ([ADR 0009](adr/0009-repositories-are-read-through-a-github-app.md)). An Administrator connects the GitHub organization that installed the Isolator GitHub App, under Members and settings. An Editor then links a software asset to one of its repositories, on the asset's page.
+
+- **Checks** live in `apps/api/src/repository-scans/checks.ts`, with IDs starting with `repo-`: no dependency has an open critical vulnerability, nor a high one, medium and low ones are fixed within 90 days, and Dependabot alerts are on. They name A.8.8.
+- **Read-only access**: the App asks for Contents, Dependabot alerts and Metadata, all read-only. Contents lets GitHub export the dependency graph. Isolator stores no GitHub credential: the App's key is in the environment, and each installation token lives an hour in memory.
+- **GitHub lists, Isolator judges**: GitHub's dependency graph lists the dependencies and their versions, as an SPDX document (`facts.ts` reads it), and Dependabot matches them against GitHub's advisory database. Our checks decide what fails.
+- **Couldn't run** is its own result: when GitHub refuses, when the App lost access to the repository, or when Dependabot alerts are off. Alerts being off also fails its own check.
+- **Identity**: the same `findings` table as Server scans, one Finding per asset and check. Scans of both kinds share `scans`, told apart by `source`, so an asset can have both.
+- **Background jobs**: a timer in the API (`repository-scanner.ts`) scans each linked repository once a day, right after it is linked, and on Scan now, one at a time. It moves to the job queue once there is one. A scan run twice writes the same Findings.
+
+Not built yet: GitHub webhooks for alerts within seconds, several repositories per asset, other hosts such as GitLab, and alerting by email.
 ## What we leave out
 
 - Compliance percentages and overall scores: the SoA and its Confirmations carry the state.

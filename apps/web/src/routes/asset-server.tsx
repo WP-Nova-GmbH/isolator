@@ -41,7 +41,7 @@ interface ServerTabContext {
 }
 
 /** "5 Nov 2026, 20:00", in the reader's time zone. */
-function dateTime(iso: string) {
+export function dateTime(iso: string) {
   return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
@@ -50,7 +50,7 @@ const POLL_MS = 5000;
 const POLL_FOR_MS = 3 * 60 * 1000;
 
 /** While a requested scan hasn't arrived, loads the page again every few seconds. */
-function useReloadWhile(waiting: boolean) {
+export function useReloadWhile(waiting: boolean) {
   const { revalidate } = useRevalidator();
   useEffect(() => {
     if (!waiting) return;
@@ -130,7 +130,9 @@ export function ServerSection({
         { to: `${base}/ports`, label: 'Ports', count: facts.listening?.length ?? 0 },
       ]
     : [];
-  const current = tabs.find((tab) => tab.to === pathname.replace(/\/$/, '')) ?? tabs[0];
+  // The page can also hold a repository's tabs. On one of those, this shows its first tab.
+  const ownTab = tabs.find((tab) => tab.to === pathname.replace(/\/$/, ''));
+  const current = ownTab ?? tabs[0];
 
   return (
     <section aria-label="Server scan" className="flex flex-col gap-4">
@@ -222,7 +224,11 @@ export function ServerSection({
               label="What the latest scan found"
               items={tabs.map((tab) => ({ ...tab, active: tab === current }))}
             />
-            <Outlet context={{ scan, facts } satisfies ServerTabContext} />
+            {ownTab ? (
+              <Outlet context={{ scan, facts } satisfies ServerTabContext} />
+            ) : (
+              <ChecksTable checks={scan.checks} />
+            )}
           </div>
         </>
       )}
@@ -239,6 +245,19 @@ function ScanBadge({ asset }: { asset: AssetDetail }) {
 }
 
 const finding = columnHelper<Finding>();
+
+/** Every check's latest result, what fails first. A server's or a repository's. */
+export function ChecksTable({ checks, prefix = 'checks-' }: { checks: Finding[]; prefix?: string }) {
+  return (
+    <DataTable
+      columns={findingColumns}
+      data={checks}
+      getRowId={(check) => check.checkId}
+      paramPrefix={prefix}
+      emptyText="No checks ran."
+    />
+  );
+}
 
 const findingColumns = finding.columns([
   finding.accessor((check) => findingLabels[check.status], {
@@ -285,18 +304,10 @@ const findingColumns = finding.columns([
   }),
 ]);
 
-/** Every check's latest result, what fails first. */
+/** The server's Checks tab. */
 export function AssetChecks() {
   const { scan } = useOutletContext<ServerTabContext>();
-  return (
-    <DataTable
-      columns={findingColumns}
-      data={scan.checks}
-      getRowId={(check) => check.checkId}
-      paramPrefix="checks-"
-      emptyText="No checks ran."
-    />
-  );
+  return <ChecksTable checks={scan.checks} />;
 }
 
 interface SoftwareRow {

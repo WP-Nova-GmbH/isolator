@@ -349,6 +349,12 @@ export function describeEvent({ action, recordLabel, before, after }: AuditEvent
       return 'New scan token made: the old one stopped working';
     case 'asset.scan_stopped':
       return 'Server scan stopped';
+    case 'asset.repository_linked':
+      return before
+        ? `Repository changed from ${String(before.repository)} to ${String(after!.repository)}`
+        : `Repository linked: ${String(after!.repository)}`;
+    case 'asset.repository_unlinked':
+      return `Repository unlinked: ${String(before!.repository)}`;
     case 'file.refused':
       return `Upload refused by the virus scanner: ${String(after!.signature)}`;
     case 'incident.reported':
@@ -413,6 +419,10 @@ export function describeEvent({ action, recordLabel, before, after }: AuditEvent
       return `Role changed from ${roleLabels[before!.role as Role]} to ${roleLabels[after!.role as Role]}`;
     case 'organization.renamed':
       return `Organization renamed from “${String(before!.name)}” to “${recordLabel}”`;
+    case 'organization.github_connected':
+      return `GitHub account connected: ${String(after!.githubAccount)}`;
+    case 'organization.github_disconnected':
+      return `GitHub account disconnected: ${String(before!.githubAccount)}`;
     case 'task.added':
       if (after!.proposed) return 'Task proposed';
       return `Task added for ${String(after!.ownerName)}, due ${String(after!.dueOn)}`;

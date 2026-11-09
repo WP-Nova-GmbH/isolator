@@ -32,6 +32,7 @@ Every tab has its own URL, so it can be linked to, bookmarked, sent to an audito
 - A tab that shows a part of a page is a nested route. The first tab is the index: `/suppliers/S-03` shows the files, and `/suppliers/S-03/reviews` the reviews. The page's route owns the header, the facts and the tabs, and renders the open tab with `<Outlet>`.
 - A tab that filters a single list is a search param on that list's route: `/incidents?tab=closed`, through `useTabFilter`.
 - Build both with `TabNav`. A form inside a tab posts to the tab's route, so the tab routes share the page's action.
+- A page with two sets of tabs puts the second under a path of its own: a software asset's server scan has `/assets/:id/software`, its repository scan `/assets/:id/repository/dependencies`. Each set renders its `<Outlet>` only while one of its own tabs is open, and shows its first tab otherwise.
 
 ### Registers sort, search and page
 

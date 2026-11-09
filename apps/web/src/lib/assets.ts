@@ -56,6 +56,8 @@ export interface Asset {
   risks: number;
   /** Null for an asset that was never set up for scans. */
   server: ServerSummary | null;
+  /** Null for an asset that was never linked to a repository. */
+  repository: RepositorySummary | null;
   /** What still needs doing, such as "No business owner" or "2 checks fail". */
   attention: string[];
 }
@@ -66,6 +68,17 @@ export interface ServerSummary {
   scanningSince: string | null;
   lastScanAt: string | null;
   os: string | null;
+  failing: number;
+  notRun: number;
+}
+
+/** What the register shows of a repository's scans. */
+export interface RepositorySummary {
+  /** "owner/name". */
+  fullName: string | null;
+  /** When it was linked. Null once it was unlinked. */
+  linkedSince: string | null;
+  lastScanAt: string | null;
   failing: number;
   notRun: number;
 }
@@ -142,6 +155,93 @@ export interface ServerScan {
   checks: Finding[];
 }
 
+export type VulnerabilitySeverity = 'critical' | 'high' | 'medium' | 'low';
+
+export const vulnerabilityLabels = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+} as const satisfies Record<VulnerabilitySeverity, string>;
+
+/** A dependency as GitHub's dependency graph lists it. */
+export interface Dependency {
+  /** As Dependabot names ecosystems: npm, pip, maven, rubygems, go, rust, actions, … */
+  ecosystem: string;
+  name: string;
+  /** An exact version from a lock file, or a range from a manifest. */
+  version: string;
+}
+
+/** An open Dependabot alert. */
+export interface VulnerabilityAlert {
+  number: number;
+  ecosystem: string;
+  package: string;
+  manifestPath: string;
+  severity: VulnerabilitySeverity;
+  advisoryId: string;
+  cveId: string | null;
+  summary: string;
+  vulnerableRange: string;
+  patchedVersion: string | null;
+  openedAt: string;
+  url: string;
+}
+
+/** Everything a repository's latest scan read from GitHub. */
+export interface RepositoryFacts {
+  receivedAt: string;
+  repository: {
+    fullName: string;
+    url: string;
+    defaultBranch: string;
+    private: boolean;
+    archived: boolean;
+    pushedAt: string | null;
+  } | null;
+  error: string | null;
+  dependencies: Dependency[] | null;
+  dependenciesError: string | null;
+  alerts: VulnerabilityAlert[] | null;
+  alertsOff: boolean;
+  alertsError: string | null;
+}
+
+export interface RepositoryScan {
+  /** Null while no repository is linked. */
+  repository: {
+    installationId: number;
+    repositoryId: number;
+    fullName: string;
+    account: string;
+    linkedAt: string;
+    linkedByName: string;
+  } | null;
+  scanRequestedAt: string | null;
+  /** Isolator is reading it from GitHub right now. */
+  scanning: boolean;
+  scanCount: number;
+  lastScan: RepositoryFacts | null;
+  checks: Finding[];
+}
+
+/** Ecosystems as people know them. */
+export const ecosystemLabels: Record<string, string> = {
+  actions: 'GitHub Actions',
+  composer: 'Composer',
+  erlang: 'Hex',
+  go: 'Go',
+  maven: 'Maven',
+  npm: 'npm',
+  nuget: 'NuGet',
+  pip: 'Python',
+  pub: 'Dart',
+  rubygems: 'RubyGems',
+  rust: 'Rust',
+  swift: 'Swift',
+};
+
 /** The types a server can be recorded as, which offer a server scan. */
 export const serverTypes: AssetType[] = ['hardware', 'service', 'software'];
 
@@ -178,8 +278,15 @@ export type ScanState =
   | 'Scans stopped'
   | 'All pass';
 
+/** Where a repository's scans stand, as for a server's. */
+export function repositoryScanState(repository: RepositorySummary) {
+  return scanState({ ...repository, scanningSince: repository.linkedSince });
+}
+
 /** Where a server's scans stand, with a label that counts what fails. */
-export function scanState(server: ServerSummary): { state: ScanState; label: string } {
+export function scanState(
+  server: Pick<ServerSummary, 'scanningSince' | 'lastScanAt' | 'failing'>,
+): { state: ScanState; label: string } {
   if (server.failing > 0) return { state: 'Checks fail', label: `${server.failing} failing` };
   if (!server.lastScanAt) {
     return { state: server.scanningSince ? 'Waiting for first scan' : 'Scans stopped', label: '' };

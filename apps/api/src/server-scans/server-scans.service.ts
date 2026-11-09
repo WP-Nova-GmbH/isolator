@@ -6,12 +6,12 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, count, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { recordEvent } from '../audit/audit-trail';
 import { DB, type Database } from '../db/db.module';
 import { assets, findings, scans, scanTokens } from '../db/schema';
 import type { CurrentMember } from '../members/current-member';
-import { CHECKS, checksById, runChecks, type FindingStatus } from './checks';
+import { CHECKS, checksById, runChecks, type CheckResult, type FindingStatus } from './checks';
 import { parseReport, type ServerFacts } from './report';
 
 /** What the asset register shows of a server. */
@@ -37,8 +37,63 @@ const agentVersion = (body: unknown) => {
   return typeof version === 'string' && /^[\w.+-]{1,40}$/.test(version) ? version : null;
 };
 
-const severityOrder = { high: 0, medium: 1, low: 2 };
-const statusOrder: Record<FindingStatus, number> = { failed: 0, not_run: 1, passed: 2 };
+export const severityOrder = { high: 0, medium: 1, low: 2 };
+export const statusOrder: Record<FindingStatus, number> = { failed: 0, not_run: 1, passed: 2 };
+
+const SERVER_CHECK_IDS = CHECKS.map((check) => check.id);
+
+/** An asset's server scans, apart from scans of its repository. */
+const serverScansOf = (organizationId: string, assetId: string) =>
+  and(
+    eq(scans.organizationId, organizationId),
+    eq(scans.assetId, assetId),
+    eq(scans.source, 'server'),
+  );
+
+/**
+ * Keeps one Finding per asset and check up to date with a new scan's results. A check that keeps
+ * failing keeps the date it started failing. Call it in the transaction that records the scan.
+ */
+export async function saveFindings(
+  tx: Pick<Database, 'select' | 'insert'>,
+  organizationId: string,
+  assetId: string,
+  scanId: string,
+  results: Map<string, CheckResult>,
+  at: Date,
+) {
+  const previous = new Map(
+    (
+      await tx
+        .select()
+        .from(findings)
+        .where(and(eq(findings.organizationId, organizationId), eq(findings.assetId, assetId)))
+    ).map((finding) => [finding.checkId, finding]),
+  );
+  for (const [checkId, result] of results) {
+    const before = previous.get(checkId);
+    const changed = !before || before.status !== result.status;
+    const values = {
+      status: result.status,
+      detail: result.detail,
+      failingSince:
+        result.status === 'failed'
+          ? before?.status === 'failed'
+            ? before.failingSince
+            : at
+          : null,
+      changedAt: changed ? at : before.changedAt,
+      scanId,
+    };
+    await tx
+      .insert(findings)
+      .values({ organizationId, assetId, checkId, ...values })
+      .onConflictDoUpdate({
+        target: [findings.organizationId, findings.assetId, findings.checkId],
+        set: values,
+      });
+  }
+}
 
 /**
  * The scan summary of every asset that has one, or of one asset. An asset that was never set up
@@ -65,6 +120,7 @@ export async function serverSummaries(db: Database, organizationId: string, asse
       .where(
         and(
           eq(scans.organizationId, organizationId),
+          eq(scans.source, 'server'),
           assetId ? eq(scans.assetId, assetId) : undefined,
         ),
       )
@@ -75,6 +131,7 @@ export async function serverSummaries(db: Database, organizationId: string, asse
       .where(
         and(
           eq(findings.organizationId, organizationId),
+          inArray(findings.checkId, SERVER_CHECK_IDS),
           assetId ? eq(findings.assetId, assetId) : undefined,
         ),
       )
@@ -231,7 +288,7 @@ export class ServerScansService {
     const [latest] = await this.db
       .select({ receivedAt: scans.receivedAt })
       .from(scans)
-      .where(and(eq(scans.organizationId, organizationId), eq(scans.assetId, asset.id)))
+      .where(serverScansOf(organizationId, asset.id))
       .orderBy(desc(scans.receivedAt))
       .limit(1);
     const lastScanAt = latest?.receivedAt;
@@ -271,18 +328,13 @@ export class ServerScansService {
       await tx
         .update(scans)
         .set({ facts: null })
-        .where(
-          and(
-            eq(scans.organizationId, organizationId),
-            eq(scans.assetId, asset.id),
-            isNotNull(scans.facts),
-          ),
-        );
+        .where(and(serverScansOf(organizationId, asset.id), isNotNull(scans.facts)));
       const [scan] = await tx
         .insert(scans)
         .values({
           organizationId,
           assetId: asset.id,
+          source: 'server',
           receivedAt,
           os: facts.os?.name ?? null,
           packageCount: facts.packages.length,
@@ -290,38 +342,7 @@ export class ServerScansService {
           results: Object.fromEntries([...results].map(([id, result]) => [id, result.status])),
         })
         .returning({ id: scans.id });
-      const previous = new Map(
-        (
-          await tx
-            .select()
-            .from(findings)
-            .where(and(eq(findings.organizationId, organizationId), eq(findings.assetId, asset.id)))
-        ).map((finding) => [finding.checkId, finding]),
-      );
-      for (const [checkId, result] of results) {
-        const before = previous.get(checkId);
-        const changed = !before || before.status !== result.status;
-        const values = {
-          status: result.status,
-          detail: result.detail,
-          // A check that keeps failing keeps the date it started failing.
-          failingSince:
-            result.status === 'failed'
-              ? before?.status === 'failed'
-                ? before.failingSince
-                : receivedAt
-              : null,
-          changedAt: changed ? receivedAt : before.changedAt,
-          scanId: scan.id,
-        };
-        await tx
-          .insert(findings)
-          .values({ organizationId, assetId: asset.id, checkId, ...values })
-          .onConflictDoUpdate({
-            target: [findings.organizationId, findings.assetId, findings.checkId],
-            set: values,
-          });
-      }
+      await saveFindings(tx, organizationId, asset.id, scan.id, results, receivedAt);
     });
 
     const statuses = [...results.values()].map((result) => result.status);
@@ -341,7 +362,7 @@ export class ServerScansService {
       this.db
         .select({ receivedAt: scans.receivedAt, facts: scans.facts })
         .from(scans)
-        .where(and(eq(scans.organizationId, organizationId), eq(scans.assetId, assetId)))
+        .where(serverScansOf(organizationId, assetId))
         .orderBy(desc(scans.receivedAt))
         .limit(1),
       this.db
@@ -351,7 +372,7 @@ export class ServerScansService {
       this.db
         .select({ count: count() })
         .from(scans)
-        .where(and(eq(scans.organizationId, organizationId), eq(scans.assetId, assetId))),
+        .where(serverScansOf(organizationId, assetId)),
       this.db
         .select({
           agentVersion: scanTokens.agentVersion,
@@ -401,7 +422,7 @@ export class ServerScansService {
       scanRequestedAt: connection?.scanRequestedAt ?? null,
       scanCount: history[0].count,
       lastScan: latest?.facts
-        ? { receivedAt: latest.receivedAt, ...(latest.facts satisfies ServerFacts) }
+        ? { receivedAt: latest.receivedAt, ...(latest.facts as ServerFacts) }
         : null,
       checks,
     };

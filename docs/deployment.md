@@ -274,6 +274,32 @@ Servers send their scans to `APP_URL` themselves ([ADR 0008](adr/0008-servers-se
 
 The agent, isowatch, comes from npm (`@wp-nova/isowatch`), so a server needs to reach the npm registry once, to install it. Each agent checks in once a minute.
 
+### Repository scans
+
+Isolator reads a software asset's GitHub repository through a GitHub App ([ADR 0009](adr/0009-repositories-are-read-through-a-github-app.md)). WP Nova's own deployment uses the Isolator App, whose key never leaves it. To offer repository scans on your own install, register an App of your own once:
+
+1. On GitHub, under your organization's **Settings → Developer settings → GitHub Apps**, choose **New GitHub App**.
+2. Fill it in:
+   - **Homepage URL**: your `APP_URL`.
+   - **Callback URL**: `APP_URL/github/authorized`, such as `https://isms.example.com/github/authorized`. Leave **Request user authorization (OAuth) during installation** off.
+   - **Setup URL**: `APP_URL/github/setup`, with **Redirect on update** on.
+   - **Webhook**: turn **Active** off.
+   - **Repository permissions**: **Contents**, **Dependabot alerts** and **Metadata**, each **Read-only**. Nothing else.
+   - **Where can this GitHub App be installed?**: **Only on this account** if your Organizations' code is all in this GitHub organization, otherwise **Any account**.
+3. Create it, then on its page note the **Client ID**, choose **Generate a new client secret**, and under **Private keys** choose **Generate a private key**, which downloads a `.pem` file.
+4. Add these to `isolator.env` and run `docker compose up -d isolator`:
+
+```sh
+GITHUB_APP_CLIENT_ID=Iv23...
+GITHUB_APP_CLIENT_SECRET=...
+# The .pem file on one line: awk 'NF {printf "%s\\n", $0}' isolator.private-key.pem
+GITHUB_APP_PRIVATE_KEY=-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----\n
+```
+
+Isolator then needs to reach `api.github.com` over HTTPS. An Administrator connects your GitHub organization under **Members and settings → GitHub**, and an Editor links each software asset to its repository on the asset's page. Isolator scans each linked repository once a day. Turn on **Dependabot alerts** in each repository's settings under **Code security**, or its vulnerability checks can't run.
+
+Keep the private key as safe as `CLERK_SECRET_KEY`: it can read every repository the App is installed on. To replace it, generate a new key on the App's page, set it, restart, and delete the old key there.
+
 ## Using another proxy
 
 Remove the `caddy` service, publish `127.0.0.1:3000:3000` on `isolator`, and point your proxy there. The proxy must:
@@ -339,6 +365,9 @@ Leave `DOCKER_REGISTRY` unset and the image is called `isolator:<version>`. `--a
 | Logs say `Couldn't open a Clerk account for user …` | Clerk refused it, and the rest of the message says why, often that sign-in by email code is off. Fix that and restart: each start tries again. |
 | Every upload fails with `The virus scanner isn't reachable` | `CLAMAV_HOST` is set, but ClamAV isn't running or is still starting. |
 | A file says `This file is stored in S3, but this install has no S3 settings` | `S3_BUCKET` was removed. Set it again. |
+| Container keeps restarting, logs say `Set GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_PRIVATE_KEY together` | One of the three is missing. Set all of them, or none to turn repository scans off. |
+| Logs say `GITHUB_APP_PRIVATE_KEY isn't a private key` | The key lost its line breaks. Write each one as `\n`, as above. |
+| Connecting GitHub ends with `redirect_uri is not associated with this application` | The App's **Callback URL** isn't `APP_URL/github/authorized`. |
 | Lost the setup token | `docker compose logs isolator` shows it. Restarting prints a new one. |
 | Claim doesn't appear | The install is already claimed. The Operator signs in as usual. |
 

@@ -40,6 +40,7 @@ const tones = {
     'Scans stopped': 'neutral',
     'All pass': 'success',
   },
+  vulnerability: { Critical: 'danger', High: 'danger', Medium: 'warning', Low: 'neutral' },
 } as const;
 
 type Kind = keyof typeof tones;
