@@ -21,17 +21,20 @@ import type { SoaEntry } from '@/lib/soa';
 export type ReadinessState = State<'readiness'>;
 
 /**
- * How far the standard asks for a requirement to be documented. It classifies the documentation,
+ * Whether a requirement needs a Document, and who asks for it. It classifies the documentation,
  * never the requirement: every requirement in clauses 4–10 applies.
  *
  * - required: the standard asks for documented information.
+ * - expected: the standard prescribes no document, but Isolator keeps one, so the whole ISMS is on
+ *   record in one place and the auditor can see what was done. It counts like a required one.
  * - conditional: documented where a situation calls for it, or as far as the ISMS needs it to work.
- * - optional: no document of its own is asked for. A record in Isolator can still show it.
+ * - optional: no Document of its own; other records show it.
  */
-export type DocumentationRequirement = 'required' | 'conditional' | 'optional';
+export type DocumentationRequirement = 'required' | 'expected' | 'conditional' | 'optional';
 
 export const documentationLabels: Record<DocumentationRequirement, string> = {
   required: 'Required',
+  expected: 'Expected',
   conditional: 'Conditional',
   optional: 'Optional',
 };
@@ -106,13 +109,14 @@ function documentProgress(
 }
 
 /**
- * A Document the standard asks for. Only its own kind counts: a generic policy never stands in for
- * the information security policy. `coveredBy` is a kind that often holds it as well, such as one
- * methodology for assessing and treating risks. While only that one is in force, a Member checks it
- * instead of writing a second Document.
+ * A Document the checklist needs: one the standard asks for, or one Isolator expects. Only its own
+ * kind counts: a generic policy never stands in for the information security policy. `coveredBy`
+ * is a kind that often holds it as well, such as one methodology for assessing and treating risks.
+ * While only that one is in force, a Member checks it instead of writing a second Document.
  */
-function requiredDocument(
+function documentItem(
   documents: IsmsDocument[],
+  documentation: 'required' | 'expected',
   ref: string,
   title: string,
   kind: DocumentKind,
@@ -124,7 +128,7 @@ function requiredDocument(
     id: kind,
     ref,
     title,
-    documentation: 'required',
+    documentation,
     kind,
     where: [kindLink(kind)],
     state: own ?? (covered ? 'Review needed' : 'Missing'),
@@ -132,44 +136,18 @@ function requiredDocument(
 }
 
 /**
- * A requirement the standard doesn't ask a Document for. Without one Isolator can't tell whether it
- * is met, so it asks for a review: it is never Missing.
- */
-function optionalDocument(
-  documents: IsmsDocument[],
-  ref: string,
-  title: string,
-  kind: DocumentKind,
-): ReadinessItem {
-  return {
-    id: kind,
-    ref,
-    title,
-    documentation: 'optional',
-    kind,
-    where: [kindLink(kind)],
-    state: documentProgress(documents, kind) ?? 'Review needed',
-  };
-}
-
-/**
- * 4.2 asks for no Document, but A.5.31 asks for these requirements to be documented. So the
- * Document is needed while the SoA includes A.5.31, and optional once it excludes it. Without an
- * entry for A.5.31 Isolator can't tell, so a Member reviews it.
+ * 4.2 asks for no Document, but A.5.31 asks for these requirements to be documented. While the SoA
+ * includes A.5.31 the standard asks for it; otherwise Isolator still expects it.
  */
 function legalRequirementsItem(documents: IsmsDocument[], soa: SoaEntry[]): ReadinessItem {
-  const kind = 'legal_requirements';
   const control = soa.find((entry) => entry.ref === 'A.5.31');
-  const progress = documentProgress(documents, kind);
-  return {
-    id: kind,
-    ref: '4.2',
-    title: 'Legal and regulatory requirements',
-    documentation: 'conditional',
-    kind,
-    where: [kindLink(kind)],
-    state: progress ?? (control?.applicable ? 'Missing' : 'Review needed'),
-  };
+  return documentItem(
+    documents,
+    control?.applicable ? 'required' : 'expected',
+    '4.2',
+    'Legal and regulatory requirements',
+    'legal_requirements',
+  );
 }
 
 /** Criteria saved in Isolator, or written into the risk assessment methodology. Never both. */
@@ -260,9 +238,10 @@ function clauseTitle(category: DocumentKindCategory) {
 export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
   const { risks, assessments, criteria, soa, documents, nonconformities, tasks } = data;
   const required = (ref: string, title: string, kind: DocumentKind, coveredBy?: DocumentKind) =>
-    requiredDocument(documents, ref, title, kind, coveredBy);
-  const optional = (ref: string, title: string, kind: DocumentKind) =>
-    optionalDocument(documents, ref, title, kind);
+    documentItem(documents, 'required', ref, title, kind, coveredBy);
+  // The standard prescribes no document for these, but the ISMS is kept on record here in full.
+  const expected = (ref: string, title: string, kind: DocumentKind) =>
+    documentItem(documents, 'expected', ref, title, kind);
 
   // The Documents clauses 4–10 ask for by name. 7.5.1 is done once they all are.
   const asked = {
@@ -300,11 +279,11 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
       // 4.1 and 4.2 include whether climate change is a relevant issue (Amendment 1:2024).
       title: clauseTitle('context'),
       items: [
-        optional('4.1', 'Organization context', 'organization_context'),
-        optional('4.2', 'Interested parties and their requirements', 'interested_parties'),
+        expected('4.1', 'Organization context', 'organization_context'),
+        expected('4.2', 'Interested parties and their requirements', 'interested_parties'),
         legalRequirementsItem(documents, soa),
         asked.scope,
-        optional('4.4', 'ISMS processes', 'process_overview'),
+        expected('4.4', 'ISMS processes', 'process_overview'),
       ],
     },
     {
@@ -320,13 +299,13 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
           state: 'Review needed',
         },
         asked.policy,
-        optional('5.3', 'Roles and responsibilities', 'roles'),
+        expected('5.3', 'Roles and responsibilities', 'roles'),
       ],
     },
     {
       title: clauseTitle('planning'),
       items: [
-        optional('6.1.1', 'Risks and opportunities', 'risks_and_opportunities'),
+        expected('6.1.1', 'Risks and opportunities', 'risks_and_opportunities'),
         {
           id: 'risk-criteria',
           ref: '6.1.2',
@@ -357,16 +336,16 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
           state: controlsState(soa),
         },
         asked.objectives,
-        optional('6.3', 'Planning of changes', 'change_plan'),
+        expected('6.3', 'Planning of changes', 'change_plan'),
       ],
     },
     {
       title: clauseTitle('support'),
       items: [
-        optional('7.1', 'Resources', 'resource_plan'),
+        expected('7.1', 'Resources', 'resource_plan'),
         asked.competence,
-        optional('7.3', 'Awareness', 'awareness'),
-        optional('7.4', 'Communication', 'communication_plan'),
+        expected('7.3', 'Awareness', 'awareness'),
+        expected('7.4', 'Communication', 'communication_plan'),
         {
           id: 'isms-documentation',
           ref: '7.5.1',
@@ -387,7 +366,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
           state: 'Review needed',
         },
         // Isolator keeping versions isn't enough on its own: Done needs the procedure.
-        optional('7.5.3', 'Document control', 'document_control'),
+        expected('7.5.3', 'Document control', 'document_control'),
       ],
     },
     {
@@ -425,7 +404,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
     {
       title: clauseTitle('performance'),
       items: [
-        optional('9.1', 'Monitoring and measurement plan', 'monitoring_plan'),
+        expected('9.1', 'Monitoring and measurement plan', 'monitoring_plan'),
         asked.performance,
         asked.auditReport,
         asked.auditProgramme,
@@ -435,7 +414,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
     {
       title: clauseTitle('improvement'),
       items: [
-        optional('10.1', 'Continual improvement', 'improvement_plan'),
+        expected('10.1', 'Continual improvement', 'improvement_plan'),
         {
           id: 'nonconformities',
           ref: '10.2',
@@ -467,7 +446,7 @@ export interface ReadinessSummary {
   tracked: number;
   done: number;
   drafted: number;
-  /** Gaps the certificate depends on. Optional and conditional documentation is never one. */
+  /** Gaps: what the checklist needs and Isolator can see is not there yet. */
   missing: ReadinessItem[];
   /** What only a Member can settle, whatever its documentation. */
   review: ReadinessItem[];

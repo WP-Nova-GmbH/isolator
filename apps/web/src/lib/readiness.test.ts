@@ -136,7 +136,24 @@ const requiredKinds: DocumentKind[] = [
   'management_review',
 ];
 
-/** An Organization with every record the checklist can check, and no optional Document. */
+/** Every Document the standard prescribes none for, but Isolator keeps. */
+const expectedKinds: DocumentKind[] = [
+  'organization_context',
+  'interested_parties',
+  'legal_requirements',
+  'process_overview',
+  'roles',
+  'risks_and_opportunities',
+  'change_plan',
+  'resource_plan',
+  'awareness',
+  'communication_plan',
+  'document_control',
+  'monitoring_plan',
+  'improvement_plan',
+];
+
+/** An Organization with every record the checklist can check. */
 const complete: ReadinessData = {
   risks: [risk('R-01')],
   assessments: [assessment(true)],
@@ -144,7 +161,7 @@ const complete: ReadinessData = {
   soa: (['organizational', 'people', 'physical', 'technological'] as const).map((theme) =>
     soaEntry(theme),
   ),
-  documents: requiredKinds.map((kind) => document(kind)),
+  documents: [...requiredKinds, ...expectedKinds].map((kind) => document(kind)),
   nonconformities: [],
   tasks: [riskTask('R-01', 'Done')],
 };
@@ -184,38 +201,38 @@ describe('the checklist', () => {
   it('lists each requirement with how far it has to be documented', () => {
     const rows = items().map((entry) => [entry.ref, entry.title, entry.documentation]);
     expect(rows).toEqual([
-      ['4.1', 'Organization context', 'optional'],
-      ['4.2', 'Interested parties and their requirements', 'optional'],
-      ['4.2', 'Legal and regulatory requirements', 'conditional'],
+      ['4.1', 'Organization context', 'expected'],
+      ['4.2', 'Interested parties and their requirements', 'expected'],
+      ['4.2', 'Legal and regulatory requirements', 'expected'],
       ['4.3', 'ISMS scope', 'required'],
-      ['4.4', 'ISMS processes', 'optional'],
+      ['4.4', 'ISMS processes', 'expected'],
       ['5.1', 'Leadership and commitment', 'optional'],
       ['5.2', 'Information security policy', 'required'],
-      ['5.3', 'Roles and responsibilities', 'optional'],
-      ['6.1.1', 'Risks and opportunities', 'optional'],
+      ['5.3', 'Roles and responsibilities', 'expected'],
+      ['6.1.1', 'Risks and opportunities', 'expected'],
       ['6.1.2', 'Risk criteria', 'required'],
       ['6.1.2', 'Risk assessment methodology', 'required'],
       ['6.1.3', 'Risk treatment methodology', 'required'],
       ['6.1.3', 'Risk treatment plan', 'required'],
       ['6.1.3', 'Statement of Applicability', 'required'],
       ['6.2', 'Information security objectives', 'required'],
-      ['6.3', 'Planning of changes', 'optional'],
-      ['7.1', 'Resources', 'optional'],
+      ['6.3', 'Planning of changes', 'expected'],
+      ['7.1', 'Resources', 'expected'],
       ['7.2', 'Competence records', 'required'],
-      ['7.3', 'Awareness', 'optional'],
-      ['7.4', 'Communication', 'optional'],
+      ['7.3', 'Awareness', 'expected'],
+      ['7.4', 'Communication', 'expected'],
       ['7.5.1', 'ISMS documentation', 'required'],
       ['7.5.2', 'Document creation and updating', 'optional'],
-      ['7.5.3', 'Document control', 'optional'],
+      ['7.5.3', 'Document control', 'expected'],
       ['8.1', 'Operational planning and control', 'conditional'],
       ['8.2', 'Risk assessment results', 'required'],
       ['8.3', 'Risk treatment results', 'required'],
-      ['9.1', 'Monitoring and measurement plan', 'optional'],
+      ['9.1', 'Monitoring and measurement plan', 'expected'],
       ['9.1', 'Performance evaluation results', 'required'],
       ['9.2.2', 'Internal audit report', 'required'],
       ['9.2.2', 'Internal audit programme and implementation', 'required'],
       ['9.3', 'Management review', 'required'],
-      ['10.1', 'Continual improvement', 'optional'],
+      ['10.1', 'Continual improvement', 'expected'],
       ['10.2', 'Nonconformities and corrective actions', 'conditional'],
       ['A.5', 'Organizational: 0 of 0 confirmed', null],
       ['A.6', 'People: 0 of 0 confirmed', null],
@@ -229,10 +246,12 @@ describe('the checklist', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('only classifies documentation as required, conditional or optional', () => {
+  it('only classifies documentation as required, expected, conditional or optional', () => {
     for (const entry of items()) {
       if (entry.ref.startsWith('A.')) expect(entry.documentation).toBeNull();
-      else expect(['required', 'conditional', 'optional']).toContain(entry.documentation);
+      else {
+        expect(['required', 'expected', 'conditional', 'optional']).toContain(entry.documentation);
+      }
     }
   });
 
@@ -312,34 +331,38 @@ describe('clause 5.2', () => {
   });
 });
 
-describe('optional documentation', () => {
-  it('asks for a review without a Document, and is never Missing', () => {
-    for (const entry of items().filter((candidate) => candidate.documentation === 'optional')) {
-      expect(entry.state).toBe('Review needed');
+describe('expected documentation', () => {
+  it('covers every Document the standard doesn’t ask for: the ISMS is on record in full', () => {
+    for (const entry of items().filter((candidate) => candidate.kind)) {
+      expect(['required', 'expected']).toContain(entry.documentation);
     }
   });
 
-  it('is Drafted with a draft and Done once confirmed', () => {
+  it('needs a Document, like required documentation', () => {
+    const expected = items().filter((entry) => entry.documentation === 'expected');
+    expect(expected).toHaveLength(13);
+    for (const entry of expected) expect(entry.state).toBe('Missing');
+    const { missing } = readinessSummary(items());
+    expect(missing.map((entry) => entry.id)).toContain('organization_context');
+
     const context = 'organization_context';
     expect(state(context, withDocuments(document(context, false)))).toBe('Drafted');
     expect(state(context, withDocuments(document(context)))).toBe('Done');
   });
 
-  it('never moves the progress or counts as a gap', () => {
-    const without = readinessSummary(items());
-    const optional = (['organization_context', 'roles', 'awareness'] as const).map((kind) =>
-      document(kind, false),
-    );
-    const drafted = readinessSummary(items({ documents: optional }));
-    expect(drafted.tracked).toBe(without.tracked);
-    expect(drafted.done).toBe(without.done);
-    expect(drafted.drafted).toBe(without.drafted);
-    expect(without.missing.every((entry) => entry.documentation !== 'optional')).toBe(true);
-  });
-
   it('isn’t done for document control just because Isolator keeps versions', () => {
-    expect(state('document_control', complete)).toBe('Review needed');
-    expect(state('document-creation', complete)).toBe('Review needed');
+    const documents = complete.documents.filter((entry) => entry.kind !== 'document_control');
+    expect(state('document_control', { ...complete, documents })).toBe('Missing');
+  });
+});
+
+describe('optional documentation', () => {
+  it('is only for what has no Document of its own, and is left to a review', () => {
+    const optional = items(complete).filter((entry) => entry.documentation === 'optional');
+    expect(optional.map((entry) => [entry.ref, entry.kind, entry.state])).toEqual([
+      ['5.1', null, 'Review needed'],
+      ['7.5.2', null, 'Review needed'],
+    ]);
   });
 });
 
@@ -378,20 +401,21 @@ describe('legal and regulatory requirements (4.2)', () => {
     applicable,
   });
 
-  it('need a Document while the SoA includes A.5.31', () => {
+  it('are required while the SoA includes A.5.31', () => {
     const applies = { soa: [a531(true)] };
+    expect(item(legal, applies).documentation).toBe('required');
     expect(state(legal, applies)).toBe('Missing');
     expect(readinessSummary(items(applies)).missing.map((entry) => entry.id)).toContain(legal);
     expect(state(legal, { ...applies, documents: [document(legal, false)] })).toBe('Drafted');
     expect(state(legal, { ...applies, documents: [document(legal)] })).toBe('Done');
   });
 
-  it('are left to a review once the SoA excludes A.5.31, or has no entry for it', () => {
-    const excluded = { soa: [a531(false)] };
-    expect(state(legal, excluded)).toBe('Review needed');
-    expect(readinessSummary(items(excluded)).missing.map((entry) => entry.id)).not.toContain(legal);
-    expect(state(legal)).toBe('Review needed');
-    expect(state(legal, { ...excluded, documents: [document(legal)] })).toBe('Done');
+  it('are still expected once the SoA excludes A.5.31, or has no entry for it', () => {
+    for (const data of [{ soa: [a531(false)] }, {}]) {
+      expect(item(legal, data).documentation).toBe('expected');
+      expect(state(legal, data)).toBe('Missing');
+      expect(state(legal, { ...data, documents: [document(legal)] })).toBe('Done');
+    }
   });
 
   it('only count the Document of their own kind', () => {
@@ -509,32 +533,15 @@ describe('Annex A', () => {
 describe('progress', () => {
   it('counts what Isolator can check, with nothing done for a new Organization', () => {
     const summary = readinessSummary(items());
-    expect(summary).toMatchObject({ tracked: 20, done: 0, drafted: 0 });
-    expect(summary.missing).toHaveLength(20);
-    expect(summary.review).toHaveLength(17);
+    expect(summary).toMatchObject({ tracked: 33, done: 0, drafted: 0 });
+    expect(summary.missing).toHaveLength(33);
+    expect(summary.review.map((entry) => entry.ref)).toEqual(['5.1', '7.5.2', '8.1', '10.2']);
   });
 
   it('reaches every tracked item, while reviews stay to do', () => {
     const summary = readinessSummary(items(complete));
-    expect(summary).toMatchObject({ tracked: 21, done: 21, drafted: 0, missing: [] });
-    expect(summary.review.map((entry) => entry.ref)).toEqual([
-      '4.1',
-      '4.2',
-      '4.2',
-      '4.4',
-      '5.1',
-      '5.3',
-      '6.1.1',
-      '6.3',
-      '7.1',
-      '7.3',
-      '7.4',
-      '7.5.2',
-      '7.5.3',
-      '8.1',
-      '9.1',
-      '10.1',
-    ]);
+    expect(summary).toMatchObject({ tracked: 34, done: 34, drafted: 0, missing: [] });
+    expect(summary.review.map((entry) => entry.ref)).toEqual(['5.1', '7.5.2', '8.1']);
   });
 
   it('never marks an item to review as done, and adds up', () => {
@@ -566,12 +573,18 @@ describe('the next step', () => {
     });
   });
 
-  it('moves on without the optional Documents once work has started', () => {
+  it('works down the checklist in order', () => {
     const started = withDocuments(document('scope'));
-    expect(nextStep(empty, items(started)).to).toBe('/documents?tab=information_security_policy');
+    expect(nextStep(empty, items(started)).to).toBe('/documents?tab=organization_context');
+    const context = withDocuments(
+      ...['scope', 'organization_context', 'interested_parties', 'legal_requirements'].map((kind) =>
+        document(kind as DocumentKind),
+      ),
+    );
+    expect(nextStep(empty, items(context)).to).toBe('/documents?tab=process_overview');
   });
 
-  it('asks to finish an optional Document that was started', () => {
+  it('asks to finish a Document that was started', () => {
     const drafted = withDocuments(document('scope'), document('organization_context', false));
     expect(nextStep(empty, items(drafted)).to).toBe('/documents?tab=organization_context');
   });
@@ -587,7 +600,7 @@ describe('the next step', () => {
 
   it('points to the Audit file once only reviews are left', () => {
     expect(nextStep(complete, items(complete))).toEqual({
-      text: 'Everything Isolator can check is done. 16 items need your review.',
+      text: 'Everything Isolator can check is done. 3 items need your review.',
       to: '/audit-file',
       label: 'Open Audit file',
     });

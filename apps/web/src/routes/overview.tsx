@@ -91,9 +91,8 @@ export function Overview() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Counts what Isolator can check in your records. Optional documents never count against
-            it, and what is to review needs your own judgement. A complete checklist doesn’t
-            guarantee the certificate.
+            Counts what Isolator can check in your records. What is to review needs your own
+            judgement, and a complete checklist doesn’t guarantee the certificate.
           </p>
         </Card>
         <Card
@@ -141,7 +140,7 @@ function DocumentationHeading() {
         <TooltipTrigger asChild>
           <button
             type="button"
-            aria-label="What Required, Conditional and Optional mean"
+            aria-label="What the documentation labels mean"
             className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <InfoIcon className="size-3.5" />
@@ -152,12 +151,16 @@ function DocumentationHeading() {
             <strong>Required:</strong> the standard asks for it to be documented.
           </p>
           <p>
+            <strong>Expected:</strong> the standard prescribes no document, but you keep one here
+            to show the auditor what you did.
+          </p>
+          <p>
             <strong>Conditional:</strong> documented where the situation calls for it, or as far
             as your ISMS needs it.
           </p>
           <p>
-            <strong>Optional:</strong> no document of its own is asked for. The requirement
-            itself still applies.
+            <strong>Optional:</strong> no document of its own. Other records show it, and the
+            requirement itself still applies.
           </p>
         </TooltipContent>
       </Tooltip>
@@ -209,8 +212,10 @@ function Documentation({ item: { documentation } }: { item: ReadinessItem }) {
       </span>
     );
   }
+  // Required and Expected both need a Document, so they read alike.
+  const needsDocument = documentation === 'required' || documentation === 'expected';
   return (
-    <span className={documentation === 'required' ? undefined : 'text-muted-foreground'}>
+    <span className={needsDocument ? undefined : 'text-muted-foreground'}>
       {documentationLabels[documentation]}
     </span>
   );
