@@ -1,64 +1,7 @@
+import type { DocumentKind } from '@isolator/document-kinds';
 import type { State } from '@/components/state-badge';
 import type { AuditEvent } from '@/lib/audit';
 import type { StoredFile } from '@/lib/files';
-
-export type DocumentKind =
-  | 'scope'
-  | 'policy'
-  | 'interested_parties'
-  | 'roles'
-  | 'objectives'
-  | 'legal_requirements'
-  | 'competence'
-  | 'awareness'
-  | 'internal_audit'
-  | 'management_review'
-  | 'procedure'
-  | 'risk_methodology'
-  | 'assessment'
-  | 'inventory'
-  | 'reference'
-  | 'other';
-
-export const documentKindLabels: Record<DocumentKind, string> = {
-  scope: 'Scope',
-  policy: 'Policy',
-  interested_parties: 'Interested parties',
-  roles: 'Roles and responsibilities',
-  objectives: 'Objectives',
-  legal_requirements: 'Legal requirements',
-  competence: 'Competence',
-  awareness: 'Awareness',
-  internal_audit: 'Internal audit',
-  management_review: 'Management review',
-  procedure: 'Procedure',
-  risk_methodology: 'Risk methodology',
-  assessment: 'Assessment',
-  inventory: 'Inventory',
-  reference: 'Reference material',
-  other: 'Other',
-};
-
-/** The kinds in the groups a picker shows them in. */
-export const documentKindGroups: { label: string; kinds: DocumentKind[] }[] = [
-  {
-    label: 'ISMS',
-    kinds: [
-      'scope',
-      'interested_parties',
-      'legal_requirements',
-      'roles',
-      'objectives',
-      'risk_methodology',
-      'competence',
-      'awareness',
-      'internal_audit',
-      'management_review',
-    ],
-  },
-  { label: 'Rules', kinds: ['policy', 'procedure'] },
-  { label: 'Records and material', kinds: ['assessment', 'inventory', 'reference', 'other'] },
-];
 
 export interface IsmsDocument {
   id: string;

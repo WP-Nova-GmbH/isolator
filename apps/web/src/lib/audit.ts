@@ -1,3 +1,4 @@
+import { documentKindLabel } from '@isolator/document-kinds';
 import type { HistoryItem } from '@/components/history-list';
 import {
   assetStatusLabels,
@@ -9,7 +10,6 @@ import {
   type AssetValidation,
   type Classification,
 } from '@/lib/assets';
-import { documentKindLabels, type DocumentKind } from '@/lib/documents';
 import { roleLabels, type Role } from '@/lib/members';
 import { residualScore, treatmentLabels, type RiskDecision } from '@/lib/risks';
 import { statusLabels, type ImplementationStatus } from '@/lib/soa';
@@ -241,7 +241,8 @@ function describeDocumentChange(before: Value, after: Value) {
     changes.push(`Title changed to “${String(after.title)}”`);
   }
   if ('kind' in after && before.kind !== after.kind) {
-    changes.push(`Kind changed to ${documentKindLabels[after.kind as DocumentKind]}`);
+    // Entries from before a kind was renamed keep its old id, and read as the kind it became.
+    changes.push(`Kind changed to ${documentKindLabel(String(after.kind))}`);
   }
   if ('ownerName' in after && before.ownerName !== after.ownerName) {
     changes.push(`Owner changed to ${String(after.ownerName)}`);

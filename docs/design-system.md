@@ -161,6 +161,7 @@ Base components live in `components/ui/`. They started as stock shadcn and are o
 | `Alert` | `ui/alert.tsx` | `destructive` for load failures and blocking errors |
 | `Dialog` | `ui/dialog.tsx` | Every form on a page opens in one. Use it through `FormDialog` |
 | `DropdownMenu` | `ui/dropdown-menu.tsx` | The ⋯ menu on a record's page. Use it through `LifecycleMenu` |
+| `Popover`, `Command` | `ui/popover.tsx`, `ui/command.tsx` | A searchable list that drops down from a field, on [cmdk](https://cmdk.paco.me). The arrow keys move the highlight, which takes the hover colour; what is chosen has a check. Use them through `DocumentKindSelect` |
 | `Skeleton` | `ui/skeleton.tsx` | Loading states. The pulse stops under `prefers-reduced-motion` |
 | `Sidebar` | `ui/sidebar.tsx` | App shell, `inset` variant. A 240 px rail on desktop, a sheet on phones |
 | `Input`, `Textarea`, `NativeSelect` | `ui/` | 36 px tall to line up with `Button` |
@@ -181,9 +182,10 @@ Base components live in `components/ui/`. They started as stock shadcn and are o
 | `LifecycleMenu` | `lifecycle-menu.tsx` | The ⋯ menu beside Edit: closing, ending, reopening or deleting a record. Asks for the reason in a dialog |
 | `LinkPicker`, `LinkedItem` | `link-picker.tsx` | Linking records to each other and removing the link |
 | `SupplierFields`, `AssetFields`, `IncidentFields`, `NonconformityFields`, `DocumentFields` | `supplier-fields.tsx`, `asset-fields.tsx`, `incident-fields.tsx`, `nonconformity-fields.tsx`, `document-fields.tsx` | A record's fields. Go inside a form: the create page's, or an `EditDialog` |
+| `DocumentKindSelect` | `document-kind-select.tsx` | Picks one of the 74 Document kinds, grouped by clause and Annex A theme, with each kind's references beside it. Searches by name, category or reference ("backup", "A.8.13", "5.2"). In a form it sends the kind under its `name`; as a list's filter it takes `value`, `onChange` and `allLabel` |
 | `EvidenceTable`, `EvidenceForm` | `evidence-table.tsx`, `evidence-form.tsx` | Evidence on the Evidence page and on an SoA entry. The form is a dialog |
 | `FileLink`, `DownloadButton` | `file-link.tsx` | An upload in a list: its name opens the file viewer (`/files/:id`), the icon beside it downloads it. `DownloadButton` is the viewer's Download action |
-| `FileViewer` | `file-viewer.tsx` | Shows an upload in the page: PDFs in the browser's own viewer, Word files (.docx) laid out by docx-preview, PNG, JPEG, GIF and WebP images, and text up to 2 MB. It decides by the file's bytes, never by its name, so nothing an upload claims to be can run as a page. A Word file sits in a sandboxed frame that runs nothing, so its links and styles can't reach the app. Anything else says to download it. A record's page that holds one file, such as a Document, shows it with `FileViewer` below its facts |
+| `FileViewer` | `file-viewer.tsx` | Shows an upload in the page: PDFs in the browser's own viewer, Word files (.docx) laid out by docx-preview, PNG, JPEG, GIF and WebP images, and text up to 2 MB. It decides by the file's bytes, never by its name, so nothing an upload claims to be can run as a page. A Word file sits in a sandboxed frame that runs nothing, so its links and styles can't reach the app. Anything else says to download it. A record's page that holds one file shows it with `FileViewer` below its facts, as a Document does with a file uploaded before Documents were written in Isolator |
 | `CopyLink` | `copy-link.tsx` | An invitation link, shown once |
 | `Field`, `FieldGrid`, `FieldSection` | `field.tsx` | Label and control, a grid of them, and a titled group of them: a card on a page, plain inside a dialog |
 | `Facts`, `Fact` | `facts.tsx` | A record's read-only view, laid out like `FieldGrid`. `wide` for notes; `empty` names a missing value |
@@ -203,7 +205,7 @@ Run `npx shadcn@latest add <component>` from `apps/web`, then review the diff be
 
 1. **Check `index.css`.** The CLI can write its own colours into the file. Stock values must not stay: `init` replaced our tokens with neutral greys when we first ran it, so don't run it again.
 2. **Map new tokens.** shadcn's names (`card`, `muted`, `accent`, `destructive`, `input`, `sidebar-*`) are aliases of ours in the "shadcn aliases" block. A new one goes there too, pointing at a semantic token, with no dark value of its own.
-3. **Fix focus.** Replace `outline-none`, `outline-hidden` and `focus-visible:ring-*` with `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. Leaving `outline-hidden` in place hides the focus outline entirely. Text fields use a soft halo instead: `focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-ring/30`.
+3. **Fix focus.** Replace `outline-none`, `outline-hidden` and `focus-visible:ring-*` with `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`. Leaving `outline-hidden` in place hides the focus outline entirely. Text fields use a soft halo instead: `focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-ring/30`. The one exception is the search field in `Command`: it holds the focus for as long as its list is open, and a halo would be cut off by the popover's edge, so it keeps `outline-none` and shows the focus on its wrapper's border with `focus-within:border-ring`.
 4. **Bring the shape in line.** Buttons and inputs take `rounded-md`, cards, menus and dialogs `rounded-lg`, badges `rounded-full`. Hover uses `bg-muted`, or `bg-neutral-subtle` on the ground, where `muted` doesn't show; the glass tint in `accent` is for selected things. Remove translate and scale effects.
 
 ## Dark mode

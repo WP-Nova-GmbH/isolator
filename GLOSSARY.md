@@ -74,6 +74,8 @@
 
 **Evidence** – a file or a link to a Document showing a control is operating (screenshot, scan result, log export), attached to an SoA entry, with the date it carries if that is known. It has no versions and needs no Confirmation.
 
-**Document** – a versioned record the Organization maintains in its audit file, such as a policy, a procedure, the risk methodology, a security objective, a competence record, an assessment, an inventory or reference material. Each version needs a Confirmation, and the last confirmed version stays in force until a newer one is confirmed. Each version has a source date, the date it carries itself, which may be unknown and is kept apart from when it was added.
+**Document** – a versioned record the Organization maintains in its audit file, such as the information security policy, a backup policy, a procedure, the risk assessment methodology, a security objective, a competence record or an internal audit report. Its text is written in Isolator; text from an existing document is pasted in, and a version uploaded before keeps its file. Each version needs a Confirmation, and the last confirmed version stays in force until a newer one is confirmed. Each version has a source date, the date it carries itself, which may be unknown and is kept apart from when it was added.
+
+**Document kind** – what a Document is for, from Isolator's catalog of 74, grouped by clauses 4–10, supporting registers, the Annex A themes and general kinds. Every Document has one, and several can share it. A kind names the clauses and Annex A controls it is relevant to; that never means a Document of the kind meets them. A generic policy is not the information security policy.
 
 **Withdrawn Document** – a Document that no longer applies. It leaves the list with a reason but stays on record, and can be reinstated.

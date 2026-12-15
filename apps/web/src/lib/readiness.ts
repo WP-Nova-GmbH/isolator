@@ -1,6 +1,7 @@
 import type { State } from '@/components/state-badge';
 import { api } from '@/lib/api';
-import type { DocumentKind, IsmsDocument } from '@/lib/documents';
+import type { DocumentKind } from '@isolator/document-kinds';
+import type { IsmsDocument } from '@/lib/documents';
 import type { Nonconformity } from '@/lib/nonconformities';
 import type { Risk, RiskAssessmentList, RiskCriteria } from '@/lib/risks';
 import type { SoaEntry } from '@/lib/soa';
@@ -33,6 +34,10 @@ export async function readinessData() {
 
 type ReadinessData = Awaited<ReturnType<typeof readinessData>>;
 
+/**
+ * Done once a Document of exactly this kind has a confirmed version. Only that kind counts: a
+ * generic policy never stands in for the information security policy.
+ */
 function documentItem(
   documents: IsmsDocument[],
   ref: string,
@@ -60,7 +65,7 @@ function nonconformitiesState(items: Nonconformity[], documents: IsmsDocument[])
   if (items.length > 0) return 'Done';
   // An empty register only means something once an internal audit has looked.
   const audited = documents.some(
-    (document) => document.kind === 'internal_audit' && document.versionInForce !== null,
+    (document) => document.kind === 'internal_audit_report' && document.versionInForce !== null,
   );
   return audited ? 'Done' : 'Missing';
 }
@@ -92,7 +97,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
     {
       title: 'Leadership',
       items: [
-        documentItem(documents, '5.2', 'Information security policy', 'policy'),
+        documentItem(documents, '5.2', 'Information security policy', 'information_security_policy'),
         documentItem(documents, '5.3', 'Roles and responsibilities', 'roles'),
       ],
     },
@@ -105,7 +110,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
           where: { label: 'Risks', to: '/risks/criteria' },
           state: criteria.saved ? 'Done' : 'Missing',
         },
-        documentItem(documents, '6.1.2', 'Risk assessment methodology', 'risk_methodology'),
+        documentItem(documents, '6.1.2', 'Risk assessment methodology', 'risk_assessment_methodology'),
         {
           ref: '6.1.2',
           title: 'First Risk assessment',
@@ -141,7 +146,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
     {
       title: 'Review and improvement',
       items: [
-        documentItem(documents, '9.2', 'Internal audit', 'internal_audit'),
+        documentItem(documents, '9.2', 'Internal audit report', 'internal_audit_report'),
         documentItem(documents, '9.3', 'Management review', 'management_review'),
         {
           ref: '10.2',

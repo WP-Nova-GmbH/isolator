@@ -1,8 +1,10 @@
+import { documentKind } from '@isolator/document-kinds';
 import {
   Form,
   redirect,
   useActionData,
   useNavigation,
+  useSearchParams,
   type ActionFunctionArgs,
 } from 'react-router';
 import { DocumentFields } from '@/components/document-fields';
@@ -26,17 +28,20 @@ export async function documentNewAction({ request }: ActionFunctionArgs) {
 export function DocumentNew() {
   const result = useActionData<typeof documentNewAction>();
   const navigation = useNavigation();
+  // From the list filtered by a kind: /documents/new?kind=backup_policy.
+  const [params] = useSearchParams();
+  const kind = documentKind(params.get('kind') ?? '')?.id;
 
   return (
     <>
       <PageHeader
         title="New Document"
-        description="Write it here, or save it and upload a file. It stays a draft until someone confirms it."
+        description="Write it here. It stays a draft until someone confirms it."
         back={{ to: '/documents', label: 'Documents' }}
       />
       <FormError message={result?.error} />
       <Form method="post" className="flex flex-col gap-6">
-        <DocumentFields />
+        <DocumentFields defaultKind={kind} />
         <div>
           <Button type="submit" disabled={navigation.state !== 'idle'}>
             Create Document

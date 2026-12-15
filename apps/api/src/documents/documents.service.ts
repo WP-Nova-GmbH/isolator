@@ -1,3 +1,4 @@
+import { DOCUMENT_KIND_IDS } from '@isolator/document-kinds';
 import {
   ConflictException,
   Inject,
@@ -26,31 +27,12 @@ import { soaRef, soaTitle } from '../soa/soa.service';
 
 export const documentInput = z.object({
   title: z.string('Give the Document a title.').trim().min(1, 'Give the Document a title.'),
-  kind: z.enum([
-    'scope',
-    'policy',
-    'interested_parties',
-    'roles',
-    'objectives',
-    'legal_requirements',
-    'competence',
-    'awareness',
-    'internal_audit',
-    'management_review',
-    'procedure',
-    'risk_methodology',
-    'assessment',
-    'inventory',
-    'reference',
-    'other',
-  ]),
+  kind: z.enum(DOCUMENT_KIND_IDS, 'Choose a kind from the list.'),
   ownerId: z.uuid('Choose an owner.'),
   content: z.string(),
   // The date the current version carries. Null when nobody knows it.
   datedOn: z.iso.date().nullable(),
 });
-
-export const documentFileInput = z.object({ storedFileId: z.uuid().nullable() });
 
 export type DocumentInput = z.output<typeof documentInput>;
 
@@ -235,34 +217,6 @@ export class DocumentsService {
     return { id };
   }
 
-  /** Attaches an upload to the draft, or clears it. The file it replaces is deleted. */
-  async setFile(member: CurrentMember, id: string, storedFileId: string | null) {
-    const { organizationId } = member;
-    const row = await this.findActive(organizationId, id);
-    const latest = await this.latest(organizationId, id);
-    if (latest.confirmedAt) throw new ConflictException('Start a new version to change the file.');
-    const next = storedFileId ? await this.files.find(organizationId, storedFileId) : null;
-    const previous = latest.storedFileId
-      ? await this.files.find(organizationId, latest.storedFileId)
-      : null;
-    const upload = (file: typeof next) =>
-      file && { name: file.name, size: file.size, sha256: file.sha256 };
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(documentVersions)
-        .set({ storedFileId })
-        .where(this.scopedVersion(organizationId, latest.id));
-      await recordEvent(tx, member, {
-        action: 'document.changed',
-        ...this.record(row.document),
-        before: { version: latest.version, upload: upload(previous) },
-        after: { version: latest.version, upload: upload(next) },
-      });
-    });
-    if (previous) await this.files.discard(previous);
-    return { id };
-  }
-
   async startVersion(member: CurrentMember, id: string) {
     const row = await this.findActive(member.organizationId, id);
     const latest = await this.latest(member.organizationId, id);
@@ -291,8 +245,9 @@ export class DocumentsService {
     const versions = await this.versions(member.organizationId, id);
     const [latest] = versions;
     if (latest.confirmedAt) throw new ConflictException('This version is already confirmed.');
+    // A draft from before Documents were written here may hold only an uploaded file.
     if (!latest.content.trim() && !latest.storedFileId) {
-      throw new ConflictException('Add content or upload a file before confirming.');
+      throw new ConflictException('Add content before confirming.');
     }
     const replaced = versions.find((version) => version.confirmedAt);
     await this.db.transaction(async (tx) => {

@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { text } from 'node:stream/consumers';
+import { DOCUMENT_KIND_IDS, DOCUMENT_KINDS, documentKindRefs } from '@isolator/document-kinds';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { AuditTrailService } from '../audit/audit-trail';
+import { ANNEX_A_2022 } from '../controls/annex-a-2022';
 import { createDb } from '../db/client';
-import { members, organizations, users } from '../db/schema';
+import { documentKind, documentVersions, members, organizations, users } from '../db/schema';
 import type { CurrentMember } from '../members/current-member';
 import { MembersService } from '../members/members.service';
 import { testDatabaseUrl } from '../test/database';
 import { testFiles } from '../test/files';
-import { DocumentsService, type DocumentInput } from './documents.service';
+import { parseBody } from '../validation';
+import { documentInput, DocumentsService, type DocumentInput } from './documents.service';
 
 const { db, client } = createDb(testDatabaseUrl());
 const { files } = testFiles(db);
@@ -61,6 +66,22 @@ const upload = (content = 'hello') => ({
   buffer: Buffer.from(content),
 });
 
+/** Documents no longer take uploads, but versions from before keep the file they had. */
+async function uploadFromBefore(org: { id: string; owner: CurrentMember }, documentId: string) {
+  const stored = await files.store(org.owner, upload());
+  await db
+    .update(documentVersions)
+    .set({ storedFileId: stored.id })
+    .where(
+      and(
+        eq(documentVersions.organizationId, org.id),
+        eq(documentVersions.documentId, documentId),
+        eq(documentVersions.version, 1),
+      ),
+    );
+  return stored;
+}
+
 describe('Documents', () => {
   it('start as a draft at version 1', async () => {
     const org = await organization();
@@ -92,12 +113,16 @@ describe('Documents', () => {
 });
 
 describe('confirming a version', () => {
-  it('needs content or a file', async () => {
+  it('needs content', async () => {
     const org = await organization();
     const { id } = await documents.create(org.owner, input(org.owner.id, { content: '  ' }));
-    await expect(documents.confirm(org.owner, id)).rejects.toThrow('Add content');
-    const stored = await files.store(org.owner, upload());
-    await documents.setFile(org.owner, id, stored.id);
+    await expect(documents.confirm(org.owner, id)).rejects.toThrow('Add content before confirming.');
+  });
+
+  it('takes a draft from before that holds only a file', async () => {
+    const org = await organization();
+    const { id } = await documents.create(org.owner, input(org.owner.id, { content: '' }));
+    await uploadFromBefore(org, id);
     await expect(documents.confirm(org.owner, id)).resolves.toEqual({ id });
   });
 
@@ -134,10 +159,10 @@ describe('source dates', () => {
     const org = await organization();
     const { id } = await documents.create(
       org.owner,
-      input(org.owner.id, { kind: 'risk_methodology', datedOn: '2024-03-01' }),
+      input(org.owner.id, { kind: 'risk_assessment_methodology', datedOn: '2024-03-01' }),
     );
     const document = await documents.get(org.id, id);
-    expect(document).toMatchObject({ kind: 'risk_methodology', datedOn: '2024-03-01' });
+    expect(document).toMatchObject({ kind: 'risk_assessment_methodology', datedOn: '2024-03-01' });
     expect(document.versions[0].datedOn).toBe('2024-03-01');
     expect(document.versions[0].createdAt.toISOString().slice(0, 10)).not.toBe('2024-03-01');
 
@@ -193,45 +218,33 @@ describe('a new version', () => {
   });
 });
 
-describe('uploaded files', () => {
-  it('replace each other on a draft, and the trail keeps both hashes', async () => {
+describe('files uploaded before', () => {
+  it('stay readable with their version, and aren’t carried into the next one', async () => {
     const org = await organization();
     const { id } = await documents.create(org.owner, input(org.owner.id));
-    const first = await files.store(org.owner, upload('one'));
-    const second = await files.store(org.owner, upload('two'));
-    await documents.setFile(org.owner, id, first.id);
-    await documents.setFile(org.colleague, id, second.id);
-
-    await expect(files.open(org.id, first.id)).rejects.toThrow('does not exist');
-    const document = await documents.get(org.id, id);
-    expect(document.upload).toMatchObject({ id: second.id, contentType: 'application/pdf' });
-    expect(document.history[0]).toMatchObject({
-      before: { upload: { sha256: first.sha256 } },
-      after: { upload: { sha256: second.sha256 } },
+    const stored = await uploadFromBefore(org, id);
+    expect((await documents.get(org.id, id)).upload).toMatchObject({
+      id: stored.id,
+      contentType: 'application/pdf',
     });
-  });
-
-  it('stay with a confirmed version, and aren’t carried into the next one', async () => {
-    const org = await organization();
-    const { id } = await documents.create(org.owner, input(org.owner.id));
-    const stored = await files.store(org.owner, upload());
-    await documents.setFile(org.owner, id, stored.id);
     await documents.confirm(org.owner, id);
-    await expect(documents.setFile(org.owner, id, null)).rejects.toThrow('new version');
 
     await documents.startVersion(org.owner, id);
     const document = await documents.get(org.id, id);
     expect(document.upload).toBeNull();
     expect(document.versions[1].upload?.id).toBe(stored.id);
+    const { file, stream } = await files.open(org.id, stored.id);
+    expect(file.name).toBe('policy.pdf');
+    expect(await text(stream)).toBe('hello');
     await expect(files.removeUnlinked(org.id, stored.id)).rejects.toThrow('in use');
   });
 
-  it('can’t come from another Organization', async () => {
+  it('stay out of another Organization’s reach', async () => {
     const a = await organization();
     const b = await organization();
     const { id } = await documents.create(a.owner, input(a.owner.id));
-    const stored = await files.store(b.owner, upload());
-    await expect(documents.setFile(a.owner, id, stored.id)).rejects.toThrow('does not exist');
+    const stored = await uploadFromBefore(a, id);
+    await expect(files.open(b.id, stored.id)).rejects.toThrow('does not exist');
   });
 });
 
@@ -273,8 +286,7 @@ describe('deleting a Document', () => {
   it('takes it and its uploads away, and keeps it in the Audit trail', async () => {
     const org = await organization();
     const { id } = await documents.create(org.owner, input(org.owner.id));
-    const stored = await files.store(org.owner, upload());
-    await documents.setFile(org.owner, id, stored.id);
+    const stored = await uploadFromBefore(org, id);
     await documents.delete(org.colleague, id, 'Made by mistake');
 
     expect(await documents.list(org.id)).toEqual([]);
@@ -314,5 +326,59 @@ describe('tenancy', () => {
     await expect(documents.confirm(b.owner, id)).rejects.toThrow('does not exist');
     await expect(documents.delete(b.owner, id, 'x')).rejects.toThrow('does not exist');
     await expect(documents.create(a.owner, input(b.owner.id))).rejects.toThrow('Choose an owner');
+  });
+});
+
+describe('Document kinds', () => {
+  it('are the catalog’s, in the database as in the API', async () => {
+    const [{ kinds }] = await db.execute<{ kinds: string[] }>(
+      sql`select enum_range(null::document_kind)::text[] as kinds`,
+    );
+    expect([...kinds].sort()).toEqual([...DOCUMENT_KIND_IDS].sort());
+    expect(documentKind.enumValues).toEqual(DOCUMENT_KIND_IDS);
+    expect(documentInput.shape.kind.options).toEqual(DOCUMENT_KIND_IDS);
+  });
+
+  it('can each be given to a new Document', async () => {
+    const org = await organization();
+    for (const kind of DOCUMENT_KIND_IDS) {
+      await documents.create(org.owner, input(org.owner.id, { title: kind, kind }));
+    }
+    const listed = await documents.list(org.id);
+    expect(listed.map((document) => document.kind).sort()).toEqual([...DOCUMENT_KIND_IDS].sort());
+  });
+
+  it('can change on an existing Document, and the trail keeps both', async () => {
+    const org = await organization();
+    const { id } = await documents.create(org.owner, input(org.owner.id));
+    await documents.confirm(org.owner, id);
+    await documents.update(
+      org.owner,
+      id,
+      input(org.owner.id, { kind: 'information_security_policy' }),
+    );
+    const document = await documents.get(org.id, id);
+    expect(document).toMatchObject({ kind: 'information_security_policy', state: 'Confirmed' });
+    expect(document.history[0]).toMatchObject({
+      action: 'document.changed',
+      before: { kind: 'policy' },
+      after: { kind: 'information_security_policy' },
+    });
+  });
+
+  it('refuse a kind Isolator doesn’t have, including a renamed one', () => {
+    const body = (kind: unknown) => ({ ...input(randomUUID()), kind });
+    expect(parseBody(documentInput, body('backup_policy')).kind).toBe('backup_policy');
+    for (const kind of ['made_up', 'risk_methodology', 'internal_audit', '', null, 7]) {
+      expect(() => parseBody(documentInput, body(kind))).toThrow('Choose a kind from the list.');
+    }
+  });
+
+  it('refer only to Annex A controls in the catalog', () => {
+    const refs = new Set(ANNEX_A_2022.map((control) => control.ref));
+    for (const kind of DOCUMENT_KINDS) {
+      for (const ref of kind.controlRefs) expect(refs, `${kind.id}: ${ref}`).toContain(ref);
+    }
+    expect(DOCUMENT_KINDS.some((kind) => documentKindRefs(kind).length > 0)).toBe(true);
   });
 });

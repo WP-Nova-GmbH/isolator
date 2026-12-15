@@ -1,7 +1,8 @@
+import { documentKind, documentKindLabel } from '@isolator/document-kinds';
 import { useMemo } from 'react';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import { columnHelper, DataTable } from '@/components/data-table';
-import { DocumentKindOptions } from '@/components/document-fields';
+import { DocumentKindSelect } from '@/components/document-kind-select';
 import { UNKNOWN } from '@/components/owner-select';
 import { PageHeader } from '@/components/page-header';
 import { StateBadge } from '@/components/state-badge';
@@ -9,10 +10,9 @@ import { tabSearch } from '@/components/tab-nav';
 import { dataCell, mainCell, noteCell, RecordLink } from '@/components/table-parts';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
 import { api } from '@/lib/api';
 import { usePermissions } from '@/lib/members';
-import { documentKindLabels, type IsmsDocument } from '@/lib/documents';
+import type { IsmsDocument } from '@/lib/documents';
 
 export async function documentsLoader() {
   const [documents, withdrawn] = await Promise.all([
@@ -32,7 +32,7 @@ const columns = column.columns([
       <RecordLink to={`/documents/${doc.id}`}>{doc.title}</RecordLink>
     ),
   }),
-  column.accessor((doc) => documentKindLabels[doc.kind], { id: 'kind', header: 'Kind' }),
+  column.accessor((doc) => documentKindLabel(doc.kind), { id: 'kind', header: 'Kind' }),
   column.accessor('version', {
     header: 'Version',
     enableGlobalFilter: false,
@@ -76,12 +76,13 @@ const withdrawnColumns = column.columns([
 export function Documents() {
   const { canEdit } = usePermissions();
   const { documents, withdrawn } = useLoaderData<typeof documentsLoader>();
-  // ?tab= as on other lists, so the readiness checklist can link to one kind.
+  // ?tab= as on other lists, so the readiness checklist can link to one kind. A link from before
+  // a kind was renamed finds the kind it became; one to a kind that never existed filters nothing.
   const [params, setParams] = useSearchParams();
-  const value = params.get('tab') ?? 'all';
+  const kind = documentKind(params.get('tab') ?? '')?.id ?? null;
   const rows = useMemo(
-    () => (value === 'all' ? documents : documents.filter((doc) => doc.kind === value)),
-    [documents, value],
+    () => (kind ? documents.filter((doc) => doc.kind === kind) : documents),
+    [documents, kind],
   );
 
   return (
@@ -92,7 +93,7 @@ export function Documents() {
         actions={
           canEdit && (
             <Button asChild>
-              <Link to="/documents/new">New Document</Link>
+              <Link to={kind ? `/documents/new?kind=${kind}` : '/documents/new'}>New Document</Link>
             </Button>
           )
         }
@@ -102,20 +103,16 @@ export function Documents() {
         data={rows}
         getRowId={(doc) => doc.id}
         filters={
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-80">
             <Label htmlFor="document-kind" className="shrink-0">
               Kind
             </Label>
-            <NativeSelect
+            <DocumentKindSelect
               id="document-kind"
-              value={value}
-              onChange={(event) =>
-                setParams(tabSearch(params, event.target.value === 'all' ? null : event.target.value))
-              }
-            >
-              <option value="all">All kinds</option>
-              <DocumentKindOptions />
-            </NativeSelect>
+              value={kind}
+              allLabel="All kinds"
+              onChange={(next) => setParams(tabSearch(params, next), { preventScrollReset: true })}
+            />
           </div>
         }
         searchLabel="Search Documents"

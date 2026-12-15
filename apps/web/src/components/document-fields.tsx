@@ -1,32 +1,22 @@
+import type { DocumentKind } from '@isolator/document-kinds';
+import { DocumentKindSelect } from '@/components/document-kind-select';
 import { Field, FieldGrid, FieldSection } from '@/components/field';
 import { OwnerSelect } from '@/components/owner-select';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
-import { documentKindGroups, documentKindLabels, type DocumentDetail } from '@/lib/documents';
+import type { DocumentDetail } from '@/lib/documents';
 import { useAppData } from '@/lib/members';
 
 interface DocumentFieldsProps {
   document?: DocumentDetail;
+  /** The kind a new Document starts with, such as the one the list was filtered by. */
+  defaultKind?: DocumentKind;
   /** A confirmed version stays as it was confirmed. */
   contentLocked?: boolean;
 }
 
-/** Every Document kind, grouped. */
-export function DocumentKindOptions() {
-  return documentKindGroups.map((group) => (
-    <optgroup key={group.label} label={group.label}>
-      {group.kinds.map((kind) => (
-        <option key={kind} value={kind}>
-          {documentKindLabels[kind]}
-        </option>
-      ))}
-    </optgroup>
-  ));
-}
-
 /** The fields of a Document. Goes inside a form; documentPayload reads them back out. */
-export function DocumentFields({ document, contentLocked = false }: DocumentFieldsProps) {
+export function DocumentFields({ document, defaultKind, contentLocked = false }: DocumentFieldsProps) {
   const { me } = useAppData();
 
   return (
@@ -34,12 +24,10 @@ export function DocumentFields({ document, contentLocked = false }: DocumentFiel
       <Field label="Title" htmlFor="title">
         <Input id="title" name="title" defaultValue={document?.title} required />
       </Field>
+      <Field label="Kind" htmlFor="kind">
+        <DocumentKindSelect id="kind" name="kind" defaultValue={document?.kind ?? defaultKind} />
+      </Field>
       <FieldGrid>
-        <Field label="Kind" htmlFor="kind">
-          <NativeSelect id="kind" name="kind" defaultValue={document?.kind ?? 'policy'}>
-            <DocumentKindOptions />
-          </NativeSelect>
-        </Field>
         <Field label="Owner" htmlFor="ownerId">
           <OwnerSelect id="ownerId" name="ownerId" defaultValue={document?.ownerId ?? me.id} />
         </Field>
@@ -66,6 +54,11 @@ export function DocumentFields({ document, contentLocked = false }: DocumentFiel
           readOnly={contentLocked}
         />
       </Field>
+      {!contentLocked && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Write it here, or paste in the text of a document you already have.
+        </p>
+      )}
     </FieldSection>
   );
 }

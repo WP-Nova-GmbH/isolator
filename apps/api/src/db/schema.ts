@@ -1,3 +1,4 @@
+import { DOCUMENT_KIND_IDS } from '@isolator/document-kinds';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -210,24 +211,8 @@ export const soaEntries = pgTable(
   ],
 );
 
-export const documentKind = pgEnum('document_kind', [
-  'scope',
-  'policy',
-  'interested_parties',
-  'roles',
-  'objectives',
-  'legal_requirements',
-  'competence',
-  'awareness',
-  'internal_audit',
-  'management_review',
-  'procedure',
-  'risk_methodology',
-  'assessment',
-  'inventory',
-  'reference',
-  'other',
-]);
+// Its values come from the Document kind catalog. A new kind needs a migration that adds it.
+export const documentKind = pgEnum('document_kind', DOCUMENT_KIND_IDS);
 
 // A record the Organization maintains in its audit file. What it says lives in its versions.
 export const documents = pgTable(

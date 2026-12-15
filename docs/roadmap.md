@@ -20,6 +20,7 @@ Isolator has to carry an ISMS from nothing to a certificate and beyond. The phas
 ## Phase 2 – Establish
 
 - [x] Scope as a Document
+- [x] Document kinds: a catalog of 74 across clauses 4–10, supporting registers and Annex A, grouped and searchable, and Documents written in Isolator ([ADR 0010](adr/0010-document-kinds-are-a-shared-catalog.md))
 - [x] Statement of Applicability: applicability, justification, status and owner per control, including own controls
 - [x] Risk criteria
 - [x] Asset register
@@ -29,7 +30,7 @@ Isolator has to carry an ISMS from nothing to a certificate and beyond. The phas
 - [x] Risk assessments
 - [x] Tasks on risks, SoA entries, Suppliers, Incidents and Nonconformities
 - [x] Readiness checklist on the Overview page
-- [ ] Policy templates (own wording, not ISO text)
+- [ ] Drafting a Document of a kind from the Organization's own records, as an editable draft a Member confirms (own wording, not ISO text)
 
 ## Phase 3 – Operate
 

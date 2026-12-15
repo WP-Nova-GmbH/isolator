@@ -5,12 +5,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY packages/document-kinds/package.json packages/document-kinds/
 COPY packages/isowatch/package.json packages/isowatch/
 
 # Builder stage
 FROM base AS builder
 RUN npm ci
 COPY apps/ apps/
+COPY packages/document-kinds/ packages/document-kinds/
 RUN npm run build -w api
 RUN npm run build -w web
 
@@ -32,6 +34,8 @@ USER node
 
 COPY --from=installer /app/ /app/
 COPY --from=builder /app/apps/web/dist /app/web
+# The Document kinds ship as TypeScript, which Node runs as it is.
+COPY packages/document-kinds/src /app/packages/document-kinds/src
 
 WORKDIR /app/apps/api
 COPY --from=builder /app/apps/api/dist ./dist

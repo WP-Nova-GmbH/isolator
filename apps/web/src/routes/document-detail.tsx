@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { documentKind, documentKindLabel, documentKindRefs } from '@isolator/document-kinds';
 import {
   Form,
   Link,
@@ -13,30 +13,22 @@ import { ConfirmationCard } from '@/components/confirmation-card';
 import { DetailLayout } from '@/components/detail-layout';
 import { DocumentFields } from '@/components/document-fields';
 import { Fact, Facts } from '@/components/facts';
-import { Field } from '@/components/field';
 import { FileLink } from '@/components/file-link';
 import { FileViewer } from '@/components/file-viewer';
-import { EditDialog, FormDialog, FormDialogBody, FormDialogFooter } from '@/components/form-dialog';
+import { EditDialog } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
 import { HistoryList } from '@/components/history-list';
 import { LifecycleMenu, type LifecycleAction } from '@/components/lifecycle-menu';
-import { PageHeader, SectionHeader } from '@/components/page-header';
+import { PageHeader } from '@/components/page-header';
 import { StateBadge } from '@/components/state-badge';
 import { Ref } from '@/components/table-parts';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { api, attempt } from '@/lib/api';
 import { historyItems } from '@/lib/audit';
 import { usePermissions } from '@/lib/members';
-import {
-  documentKindLabels,
-  documentPayload,
-  type DocumentDetail as IsmsDocument,
-} from '@/lib/documents';
-import { withUpload } from '@/lib/files';
-import { useFormFetcher } from '@/lib/use-form-fetcher';
+import { documentPayload, type DocumentDetail as IsmsDocument } from '@/lib/documents';
 
 export function documentDetailLoader({ params }: LoaderFunctionArgs) {
   return api<IsmsDocument>(`/documents/${params.id}`);
@@ -62,12 +54,6 @@ export async function documentDetailAction({ request, params }: ActionFunctionAr
         return api(`${path}/confirmations`, { method: 'POST' });
       case 'start-version':
         return api(`${path}/versions`, { method: 'POST' });
-      case 'upload-file':
-        return withUpload(form.get('upload'), ({ stored }) =>
-          api(`${path}/file`, { method: 'PUT', body: { storedFileId: stored?.id ?? null } }),
-        );
-      case 'remove-file':
-        return api(`${path}/file`, { method: 'PUT', body: { storedFileId: null } });
       case 'withdraw':
         return api(`${path}/withdrawal`, { method: 'POST', body: { reason } });
       case 'reinstate':
@@ -137,68 +123,33 @@ function versionItems(doc: IsmsDocument) {
   }));
 }
 
-function FileForm({ title, onClose }: { title: string; onClose: () => void }) {
-  const fetcher = useFormFetcher(onClose);
+type FileOfVersion = NonNullable<IsmsDocument['upload']>;
 
+/**
+ * The file a version had from before Documents were written here. It stays readable, but a
+ * Document no longer takes a new one.
+ */
+function FileSection({ version, upload }: { version: number; upload: FileOfVersion }) {
   return (
-    <FormDialog title={title} onClose={onClose}>
-      <fetcher.Form method="post" encType="multipart/form-data" className="contents">
-        <FormDialogBody>
-          <FormError message={fetcher.data?.error} />
-          <Field label="File, up to 25 MB" htmlFor="document-upload">
-            <Input id="document-upload" name="upload" type="file" className="py-1.5" required />
-          </Field>
-        </FormDialogBody>
-        <FormDialogFooter>
-          <Button
-            type="submit"
-            name="intent"
-            value="upload-file"
-            disabled={fetcher.state !== 'idle'}
-          >
-            {title}
-          </Button>
-        </FormDialogFooter>
-      </fetcher.Form>
-    </FormDialog>
+    <section aria-label="File" className="flex flex-col gap-3">
+      <h2>File for version {version}</h2>
+      <div className="min-w-0">
+        <FileLink file={upload} />
+      </div>
+      <FileViewer key={upload.id} file={upload} />
+    </section>
   );
 }
 
-/** The version's file, shown in the page with the viewer. */
-function FileSection({ doc, editable }: { doc: IsmsDocument; editable: boolean }) {
-  const [uploading, setUploading] = useState(false);
-  const action = doc.upload ? 'Replace file' : 'Upload file';
-
+/** The kind with the clauses and controls it is relevant to. */
+function KindFact({ kind }: { kind: string }) {
+  const entry = documentKind(kind);
+  const refs = entry ? documentKindRefs(entry) : [];
   return (
-    <section aria-label="File" className="flex flex-col gap-3">
-      <SectionHeader title={`File for version ${doc.version}`}>
-        {editable && (
-          <Button type="button" variant="outline" onClick={() => setUploading(true)}>
-            {action}
-          </Button>
-        )}
-      </SectionHeader>
-      {uploading && <FileForm title={action} onClose={() => setUploading(false)} />}
-      {doc.upload ? (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <FileLink file={doc.upload} />
-            </div>
-            {editable && (
-              <Form method="post">
-                <Button type="submit" name="intent" value="remove-file" variant="ghost" size="xs">
-                  Remove
-                </Button>
-              </Form>
-            )}
-          </div>
-          <FileViewer key={doc.upload.id} file={doc.upload} />
-        </>
-      ) : (
-        <p className="text-muted-foreground">No file for this version.</p>
-      )}
-    </section>
+    <>
+      {documentKindLabel(kind)}
+      {refs.length > 0 && <Ref className="block">{refs.join(' ')}</Ref>}
+    </>
   );
 }
 
@@ -217,7 +168,7 @@ export function DocumentDetail() {
         title={doc.title}
         eyebrow={
           <div className="text-muted-foreground">
-            {documentKindLabels[doc.kind]}, version {doc.version}
+            {documentKindLabel(doc.kind)}, version {doc.version}
           </div>
         }
         back={{ to: '/documents', label: 'Documents' }}
@@ -296,7 +247,9 @@ export function DocumentDetail() {
       >
         <section aria-label="Document">
           <Facts>
-            <Fact label="Kind">{documentKindLabels[doc.kind]}</Fact>
+            <Fact label="Kind">
+              <KindFact kind={doc.kind} />
+            </Fact>
             <Fact label="Owner">{doc.ownerName}</Fact>
             <Fact label="Source date" empty="Unknown">
               {doc.datedOn}
@@ -314,7 +267,7 @@ export function DocumentDetail() {
             )}
           </section>
         )}
-        <FileSection doc={doc} editable={draft && !locked} />
+        {doc.upload && <FileSection version={doc.version} upload={doc.upload} />}
       </DetailLayout>
     </>
   );

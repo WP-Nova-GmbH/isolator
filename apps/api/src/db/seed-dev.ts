@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import type { DocumentKind } from '@isolator/document-kinds';
 import { eq, inArray } from 'drizzle-orm';
 import { createDb } from './client';
 import {
@@ -257,7 +258,7 @@ const sampleSoa: {
 
 const sampleDocuments: {
   title: string;
-  kind: 'scope' | 'policy' | 'interested_parties';
+  kind: DocumentKind;
   owner: string;
   versions: { content: string; by: string; on: string; confirmedBy?: string }[];
 }[] = [
@@ -277,7 +278,7 @@ const sampleDocuments: {
   },
   {
     title: 'Information security policy',
-    kind: 'policy',
+    kind: 'information_security_policy',
     owner: 'Anna Keller',
     versions: [
       {
@@ -289,7 +290,7 @@ const sampleDocuments: {
   },
   {
     title: 'Access control policy',
-    kind: 'policy',
+    kind: 'access_control_policy',
     owner: 'Jonas Weber',
     versions: [
       { content: 'Who gets access\n\nPeople get access to the systems their work needs, and no more.', by: 'Jonas Weber', on: '2026-09-30', confirmedBy: 'Anna Keller' },

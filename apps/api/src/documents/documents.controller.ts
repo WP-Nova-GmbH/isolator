@@ -18,7 +18,7 @@ import {
   type CurrentMember,
 } from '../members/current-member';
 import { parseBody, reasonInput } from '../validation';
-import { documentFileInput, documentInput, DocumentsService } from './documents.service';
+import { documentInput, DocumentsService } from './documents.service';
 
 @Controller('documents')
 @UseGuards(MemberGuard)
@@ -50,15 +50,6 @@ export class DocumentsController {
     @Body() body: unknown,
   ) {
     return this.documents.update(member, id, parseBody(documentInput, body));
-  }
-
-  @Put(':id/file')
-  setFile(
-    @Member() member: CurrentMember,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: unknown,
-  ) {
-    return this.documents.setFile(member, id, parseBody(documentFileInput, body).storedFileId);
   }
 
   @Post(':id/versions')
