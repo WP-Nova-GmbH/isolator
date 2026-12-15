@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetsService, type AssetInput } from '../assets/assets.service';
 import { AuditTrailService } from '../audit/audit-trail';
 import { createDb } from '../db/client';
@@ -10,8 +10,8 @@ import {
   gitHubAppConfig,
   GitHubError,
   type GitHub,
-  type GitHubInstallation,
   type GitHubRepository,
+  type ReachedInstallation,
 } from '../github/github-app';
 import { GitHubService } from '../github/github.service';
 import type { CurrentMember } from '../members/current-member';
@@ -216,7 +216,22 @@ describe('the repository checks', () => {
   });
 });
 
+/** Answers fetch from a table of "METHOD url" to JSON bodies, and notes every request. */
+function answerFetch(answers: Record<string, unknown>) {
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    const request = `${init?.method ?? 'GET'} ${url}`;
+    asked.push(request);
+    return Promise.resolve(
+      request in answers ? Response.json(answers[request]) : new Response(null, { status: 404 }),
+    );
+  });
+  return asked;
+}
+
 describe('the GitHub App', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('is off until all three settings are there', () => {
     expect(gitHubAppConfig({})).toBeNull();
     expect(() => gitHubAppConfig({ GITHUB_APP_CLIENT_ID: 'Iv1.x' })).toThrow('together');
@@ -248,11 +263,54 @@ describe('the GitHub App', () => {
       ),
     ).toBe(true);
   });
+
+  it('lets only someone who administers every repository it reads connect an installation', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const app = new GitHubApp({
+      clientId: 'Iv23.isolator',
+      clientSecret: 'secret',
+      privateKey: privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+    });
+    const site = { id: 2, full_name: 'acme/site' };
+    const github = (adminOfSite: boolean) => ({
+      'POST https://github.com/login/oauth/access_token': { access_token: 'person' },
+      'GET https://api.github.com/user/installations?per_page=100': {
+        installations: [{ id: 7, account: { login: 'acme', type: 'Organization', id: 1 } }],
+      },
+      // A collaborator who can read one repository reaches the installation too.
+      'GET https://api.github.com/user/installations/7/repositories?per_page=100': {
+        repositories: [
+          { id: 1, full_name: 'acme/shop', permissions: { admin: true, pull: true } },
+          { ...site, permissions: { admin: adminOfSite, pull: true } },
+        ],
+      },
+      'POST https://api.github.com/app/installations/7/access_tokens': {
+        token: 'installation',
+        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+      'GET https://api.github.com/installation/repositories?per_page=100': {
+        repositories: [{ id: 1, full_name: 'acme/shop' }, site],
+      },
+      'DELETE https://api.github.com/applications/Iv23.isolator/token': {},
+    });
+
+    const asked = answerFetch(github(false));
+    expect(await app.installationOf('code', 7)).toEqual({
+      id: 7,
+      account: { login: 'acme', type: 'Organization' },
+      administersEveryRepository: false,
+    });
+    expect(asked.at(-1)).toBe('DELETE https://api.github.com/applications/Iv23.isolator/token');
+    expect(await app.installationOf('code', 8)).toBeNull();
+
+    answerFetch(github(true));
+    expect(await app.installationOf('code', 7)).toMatchObject({ administersEveryRepository: true });
+  });
 });
 
 /** GitHub as the tests need it: who can reach which installation, and what each repo holds. */
 class FakeGitHub implements GitHub {
-  reachable = new Map<string, GitHubInstallation[]>();
+  reachable = new Map<string, ReachedInstallation[]>();
   repos = new Map<number, GitHubRepository[]>();
   sboms = new Map<string, unknown>();
   alerts = new Map<string, GitHubAlert[] | GitHubError>();
@@ -261,10 +319,10 @@ class FakeGitHub implements GitHub {
     return Promise.resolve({ slug: 'isolator', clientId: 'Iv23.isolator' });
   }
 
-  installationsOf(code: string) {
+  installationOf(code: string, installationId: number) {
     const found = this.reachable.get(code);
     return found
-      ? Promise.resolve(found)
+      ? Promise.resolve(found.find(({ id }) => id === installationId) ?? null)
       : Promise.reject(new GitHubError(400, 'The code passed is incorrect or expired.'));
   }
 
@@ -332,8 +390,9 @@ async function organization() {
   };
   const installationId = nextInstallation++;
   const shop = repo(installationId * 10, `acme-${installationId}/shop`);
+  const account = { login: `acme-${installationId}`, type: 'Organization' };
   github.reachable.set(`code-${installationId}`, [
-    { id: installationId, account: { login: `acme-${installationId}`, type: 'Organization' } },
+    { id: installationId, account, administersEveryRepository: true },
   ]);
   github.repos.set(installationId, [
     shop,
@@ -400,6 +459,21 @@ describe('connecting GitHub', () => {
       connections.connect(ours.admin, { code: 'stale', installationId: ours.installationId }),
     ).rejects.toThrow('GitHub says: The code passed is incorrect or expired.');
     expect((await connections.status(ours.id)).installations).toEqual([]);
+  });
+
+  it('refuses someone who doesn’t administer every repository the installation can read', async () => {
+    const org = await organization();
+    const account = { login: `acme-${org.installationId}`, type: 'Organization' };
+    github.reachable.set('code-collaborator', [
+      { id: org.installationId, account, administersEveryRepository: false },
+    ]);
+    await expect(
+      connections.connect(org.admin, {
+        code: 'code-collaborator',
+        installationId: org.installationId,
+      }),
+    ).rejects.toThrow(`Sign in on GitHub as an owner of acme-${org.installationId}`);
+    expect((await connections.status(org.id)).installations).toEqual([]);
   });
 
   it('says so when this install has no GitHub App', async () => {

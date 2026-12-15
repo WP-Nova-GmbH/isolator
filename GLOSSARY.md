@@ -64,7 +64,7 @@
 
 **Repository scan** – a Scan Isolator runs itself of the GitHub repository holding a software asset's source code, once a day, right after the repository is linked, or when a Member chooses Scan now: the packages the software depends on, with their versions, and GitHub's open Dependabot alerts on them. Isolator reads them through the Isolator GitHub App, which can only read.
 
-**GitHub connection** – a GitHub organization or account that installed the Isolator GitHub App, connected to an Organization by an Administrator. It lets Isolator read the repositories it was given on GitHub, so a software asset can be linked to one. Disconnecting it unlinks them; their scans stay on record.
+**GitHub connection** – a GitHub organization or account that installed the Isolator GitHub App, connected to an Organization by an Administrator who administers every repository it lets Isolator read on GitHub. It lets Isolator read the repositories it was given on GitHub, so a software asset can be linked to one. Disconnecting it unlinks them; their scans stay on record.
 
 **Agent** – isowatch, the service installed on a server from npm (`@wp-nova/isowatch`) with the asset's scan token. It checks in with Isolator every minute and sends a Server scan when Isolator says one is due. Isolator never reaches into the server.
 

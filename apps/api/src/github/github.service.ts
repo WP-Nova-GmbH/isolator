@@ -103,17 +103,23 @@ export class GitHubService {
   /**
    * Connects an installation of the App to the Member's Organization. GitHub's word that an
    * installation was made can be forged, so Isolator asks GitHub, as the person who made it,
-   * which installations they can reach, and connects it only if it is among them.
+   * whether they can reach it. Reaching it takes only read access to one of its repositories,
+   * so Isolator also needs them to administer every repository it can read: connecting shows the
+   * Organization those repositories' Dependabot alerts, which GitHub shows only to administrators.
    */
   async connect(member: CurrentMember, input: z.output<typeof connectInput>) {
     if (!this.github) throw notSetUp();
-    const reachable = await this.github
-      .installationsOf(input.code)
+    const installation = await this.github
+      .installationOf(input.code, input.installationId)
       .catch((error: unknown) => fromGitHub(error, 'GitHub didn’t confirm who you are.'));
-    const installation = reachable.find(({ id }) => id === input.installationId);
     if (!installation) {
       throw new ForbiddenException(
         'Your GitHub account can’t reach that installation of Isolator. Sign in on GitHub as someone who can, and try again.',
+      );
+    }
+    if (!installation.administersEveryRepository) {
+      throw new ForbiddenException(
+        `Connecting shows this Organization the Dependabot alerts of every repository Isolator can read in ${installation.account.login}, and your GitHub account doesn’t administer all of them. Sign in on GitHub as an owner of ${installation.account.login}, and try again.`,
       );
     }
     const { organizationId } = member;

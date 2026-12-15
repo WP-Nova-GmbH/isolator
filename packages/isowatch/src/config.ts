@@ -33,6 +33,16 @@ export function agentConfig(url: unknown, token: unknown): AgentConfig {
   return { url: normalizeUrl(url), token };
 }
 
+/** The token an earlier install saved for this address, if there is one. */
+export function savedToken(url: string, path = CONFIG_PATH) {
+  try {
+    const saved = readConfig(path);
+    return saved.url === url ? saved.token : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readConfig(path = CONFIG_PATH): AgentConfig {
   let text: string;
   try {

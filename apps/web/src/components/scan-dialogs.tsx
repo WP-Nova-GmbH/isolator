@@ -49,10 +49,12 @@ function SetupCommands({ token }: { token: string }) {
       <Command
         label="Install isowatch"
         // env keeps the user's PATH, which sudo resets: Node.js installed with nvm is found too.
-        command={`sudo env "PATH=$PATH" npx --yes ${__ISOWATCH__} install ${origin} ${token}`}
+        command={`sudo env "PATH=$PATH" npx --yes ${__ISOWATCH__} install ${origin}`}
       />
+      <Command label="Token, to paste when it asks for it" command={token} />
       <p className="text-muted-foreground">
-        Copy the token now: you won’t see it again here. To see what a scan sends without sending
+        Copy the token now: you won’t see it again here. isowatch asks for it rather than taking it
+        on the command line, which sudo writes to its log. To see what a scan sends without sending
         it, run <code className="font-mono text-xs">isowatch print</code> on the server.
       </p>
       <details className="rounded-md border border-border px-3 py-2">
@@ -69,8 +71,8 @@ function SetupCommands({ token }: { token: string }) {
             command={`curl -fsSLo isolator-scan.sh ${origin}/api/server-scan/script`}
           />
           <Command
-            label="2. Install it and send the first scan"
-            command={`sudo sh isolator-scan.sh install ${origin} ${token}`}
+            label="2. Install it, and paste the token above when it asks"
+            command={`sudo sh isolator-scan.sh install ${origin}`}
           />
         </div>
       </details>

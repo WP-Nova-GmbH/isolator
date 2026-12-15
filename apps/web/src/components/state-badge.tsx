@@ -38,6 +38,7 @@ const tones = {
     'Scan overdue': 'warning',
     'Waiting for first scan': 'info',
     'Scans stopped': 'neutral',
+    'Checks couldn’t run': 'warning',
     'All pass': 'success',
   },
   vulnerability: { Critical: 'danger', High: 'danger', Medium: 'warning', Low: 'neutral' },

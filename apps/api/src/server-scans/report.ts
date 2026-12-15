@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { BadRequestException } from '@nestjs/common';
 
 // Reads the report script.ts sends: raw command output in sections, each opened by a line
@@ -95,8 +96,6 @@ function readOs(lines: string[] | undefined): ServerFacts['os'] {
   };
 }
 
-const IP = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]+)$/i;
-
 function readAddresses(lines: string[] | undefined) {
   const addresses = new Set<string>();
   for (const line of lines ?? []) {
@@ -107,7 +106,8 @@ function readAddresses(lines: string[] | undefined) {
       continue;
     }
     // hostname -I: addresses separated by spaces.
-    for (const word of line.trim().split(/\s+/)) if (IP.test(word)) addresses.add(word);
+    // isIP, not a regular expression: a server could send a word built to make one backtrack.
+    for (const word of line.trim().split(/\s+/)) if (isIP(word)) addresses.add(word);
   }
   return [...addresses];
 }

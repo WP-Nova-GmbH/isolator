@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { CONFIG_PATH } from './config';
 import type { AgentConfig } from './isolator';
 
@@ -8,6 +8,11 @@ import type { AgentConfig } from './isolator';
 export const INSTALL_DIR = '/opt/isowatch';
 export const UNIT_PATH = '/etc/systemd/system/isowatch.service';
 export const COMMAND_PATH = '/usr/local/bin/isowatch';
+/**
+ * The Node.js the service runs, copied next to the agent. The one that ran install can belong to
+ * a user, such as with nvm, and a service running as root must never run a file a user can change.
+ */
+export const NODE_PATH = join(INSTALL_DIR, 'bin', 'node');
 const SERVICE = 'isowatch.service';
 
 const PACKAGE_DIR = resolve(__dirname, '..');
@@ -66,11 +71,17 @@ export function install(config: AgentConfig, log: (line: string) => void) {
       filter: (source) => !source.includes(`${PACKAGE_DIR}/node_modules`),
     });
   }
+  // Run again from the installed copy, this already is the Node.js in NODE_PATH.
+  if (resolve(process.execPath) !== NODE_PATH) {
+    mkdirSync(dirname(NODE_PATH), { recursive: true, mode: 0o755 });
+    copyFileSync(process.execPath, NODE_PATH);
+  }
+  chmodSync(NODE_PATH, 0o755);
   writeFileSync(CONFIG_PATH, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
   chmodSync(CONFIG_PATH, 0o600);
   writeFileSync(
     COMMAND_PATH,
-    `#!/bin/sh\nexec "${process.execPath}" "${join(INSTALL_DIR, 'dist', 'cli.js')}" "$@"\n`,
+    `#!/bin/sh\nexec "${NODE_PATH}" "${join(INSTALL_DIR, 'dist', 'cli.js')}" "$@"\n`,
     { mode: 0o755 },
   );
   log(`Installed in ${INSTALL_DIR}, with its settings in ${CONFIG_PATH}.`);
@@ -80,7 +91,7 @@ export function install(config: AgentConfig, log: (line: string) => void) {
     log(`Run “${COMMAND_PATH} run” with your service manager.`);
     return false;
   }
-  writeFileSync(UNIT_PATH, unitFile(process.execPath), { mode: 0o644 });
+  writeFileSync(UNIT_PATH, unitFile(NODE_PATH), { mode: 0o644 });
   systemctl('daemon-reload');
   systemctl('enable', SERVICE);
   systemctl('restart', SERVICE);

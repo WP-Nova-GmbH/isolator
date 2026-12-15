@@ -54,6 +54,16 @@ export interface GitHubInstallation {
   account: GitHubAccount;
 }
 
+/** An installation as the person who signed in on GitHub sees it. */
+export interface ReachedInstallation extends GitHubInstallation {
+  /**
+   * Whether they administer every repository the installation lets Isolator read. Reaching an
+   * installation takes only read access to one of its repositories, while connecting it shows an
+   * Organization the Dependabot alerts of all of them, which GitHub shows only to administrators.
+   */
+  administersEveryRepository: boolean;
+}
+
 export interface GitHubRepository {
   id: number;
   fullName: string;
@@ -69,10 +79,11 @@ export interface GitHub {
   /** The App's slug, which its install page is named by, and its client ID. */
   app(): Promise<{ slug: string; clientId: string }>;
   /**
-   * The installations of the App the person who just signed in on GitHub can reach. Takes the
-   * code GitHub sent back, and forgets the person's token straight after.
+   * One installation of the App as the person who just signed in on GitHub sees it, or null if
+   * they can't reach it. Takes the code GitHub sent back, and forgets the person's token
+   * straight after.
    */
-  installationsOf(code: string): Promise<GitHubInstallation[]>;
+  installationOf(code: string, installationId: number): Promise<ReachedInstallation | null>;
   /** Every repository an installation lets Isolator read. */
   repositories(installationId: number): Promise<GitHubRepository[]>;
   repository(installationId: number, repositoryId: number): Promise<GitHubRepository>;
@@ -177,8 +188,8 @@ export class GitHubApp implements GitHub {
     return response;
   }
 
-  /** Every item of a paged list. */
-  private async all<T>(path: string, token: string, items: (body: unknown) => T[]) {
+  /** The items of a paged list, and whether that was all of them or MAX_PAGES cut it short. */
+  private async pages<T>(path: string, token: string, items: (body: unknown) => T[]) {
     const found: T[] = [];
     let url: string | null = path;
     for (let page = 0; url && page < MAX_PAGES; page++) {
@@ -186,7 +197,12 @@ export class GitHubApp implements GitHub {
       found.push(...items(await response.json()));
       url = nextPage(response.headers.get('link'));
     }
-    return found;
+    return { found, complete: url === null };
+  }
+
+  /** Every item of a paged list. */
+  private async all<T>(path: string, token: string, items: (body: unknown) => T[]) {
+    return (await this.pages(path, token, items)).found;
   }
 
   /** A token for one installation, good for an hour. Kept until five minutes before it expires. */
@@ -217,7 +233,46 @@ export class GitHubApp implements GitHub {
     return { slug: this.slug, clientId: this.config.clientId };
   }
 
-  async installationsOf(code: string) {
+  async installationOf(code: string, installationId: number) {
+    const userToken = await this.userToken(code);
+    try {
+      const reachable = await this.all(
+        '/user/installations?per_page=100',
+        userToken,
+        (page) => (page as { installations: GitHubInstallation[] }).installations,
+      );
+      const installation = reachable.find(({ id }) => id === installationId);
+      if (!installation) return null;
+      type Theirs = RawRepository & { permissions?: { admin?: boolean } };
+      const theirs = await this.pages(
+        `/user/installations/${installationId}/repositories?per_page=100`,
+        userToken,
+        (page) => (page as { repositories: Theirs[] }).repositories,
+      );
+      const readable = await this.pages(
+        '/installation/repositories?per_page=100',
+        await this.installationToken(installationId),
+        (page) => (page as { repositories: RawRepository[] }).repositories,
+      );
+      const administered = new Set(
+        theirs.found.filter((repo) => repo.permissions?.admin === true).map((repo) => repo.id),
+      );
+      return {
+        id: installation.id,
+        account: { login: installation.account.login, type: installation.account.type },
+        // A list cut short can't show they administer every repository, so it counts as no.
+        administersEveryRepository:
+          theirs.complete &&
+          readable.complete &&
+          readable.found.every((repo) => administered.has(repo.id)),
+      };
+    } finally {
+      await this.revoke(userToken);
+    }
+  }
+
+  /** Exchanges the code GitHub sent back for the person's token. */
+  private async userToken(code: string) {
     const exchange = await fetch(`${WEB}/login/oauth/access_token`, {
       method: 'POST',
       headers: {
@@ -240,25 +295,20 @@ export class GitHubApp implements GitHub {
         body?.error_description ?? 'GitHub didn’t confirm who you are there. Try again.',
       );
     }
-    const userToken = body.access_token;
-    try {
-      return await this.all(
-        '/user/installations?per_page=100',
-        userToken,
-        (page) => (page as { installations: GitHubInstallation[] }).installations,
-      );
-    } finally {
-      // Isolator never acts as the person, so their token goes at once.
-      await fetch(`${API}/applications/${this.config.clientId}/token`, {
-        method: 'DELETE',
-        headers: {
-          accept: 'application/vnd.github+json',
-          'user-agent': 'Isolator',
-          authorization: `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`,
-        },
-        body: JSON.stringify({ access_token: userToken }),
-      }).catch(() => null);
-    }
+    return body.access_token;
+  }
+
+  /** Isolator never acts as the person, so their token goes as soon as it has been used. */
+  private async revoke(userToken: string) {
+    await fetch(`${API}/applications/${this.config.clientId}/token`, {
+      method: 'DELETE',
+      headers: {
+        accept: 'application/vnd.github+json',
+        'user-agent': 'Isolator',
+        authorization: `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`,
+      },
+      body: JSON.stringify({ access_token: userToken }),
+    }).catch(() => null);
   }
 
   async repositories(installationId: number) {

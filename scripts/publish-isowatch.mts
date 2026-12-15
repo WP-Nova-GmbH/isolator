@@ -96,7 +96,7 @@ if (output('git', ['tag', '--list', tag])) {
 console.log(`
 Published ${name}@${version}. A server installs it with:
 
-  sudo npx --yes ${name}@${version} install <Isolator address> <token>
+  sudo env "PATH=$PATH" npx --yes ${name}@${version} install <Isolator address>
 
 Push the tag with: git push origin ${tag}
 Isolator's set-up dialog offers this version from the next image you build.`);

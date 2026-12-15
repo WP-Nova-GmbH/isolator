@@ -1,8 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   assetAttention,
   assetInput,
@@ -42,6 +43,19 @@ describe('the scan script', () => {
   it('has no template placeholders or backticks left in it', () => {
     expect(SERVER_SCAN_SCRIPT).not.toMatch(/\$\{|`/);
     expect(SERVER_SCAN_SCRIPT.startsWith('#!/bin/sh\n')).toBe(true);
+  });
+
+  it('is a shell script sh can read', () => {
+    expect(spawnSync('sh', ['-n'], { input: SERVER_SCAN_SCRIPT }).status).toBe(0);
+  });
+
+  it('refuses a token on the command line, which sudo would log', () => {
+    const run = spawnSync('sh', ['-s', 'install', 'https://isolator.example.com', 'isc_token'], {
+      input: SERVER_SCAN_SCRIPT,
+      encoding: 'utf8',
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('give only the address');
   });
 });
 
@@ -88,6 +102,14 @@ describe('reading a report', () => {
 
   it('refuses anything that is not a report', () => {
     expect(() => parseReport('{"os":"linux"}', scannedAt)).toThrow('not a report');
+  });
+
+  it('reads addresses in time that grows with the report, not its square', () => {
+    // A regular expression took seconds on this word, and blocked every other request meanwhile.
+    const started = performance.now();
+    const facts = parseReport(report({ addresses: `${':'.repeat(100_000)}x 10.0.0.5` }), scannedAt);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(facts.addresses).toEqual(['10.0.0.5']);
   });
 
   it('reads security updates from dnf', () => {
@@ -255,9 +277,11 @@ describe('receiving scans', () => {
     expect(scan.checks[0]).toMatchObject({ status: 'failed', severity: 'high' });
     expect(scan.checks.at(-1)).toMatchObject({ status: 'passed' });
 
-    const [listed] = await assets.list(org.id);
+    // The register judges a scan's age by the clock, so read it an hour after the scan.
+    vi.setSystemTime(new Date(scannedAt.getTime() + 3_600_000));
+    const [listed] = await assets.list(org.id).finally(() => vi.useRealTimers());
     expect(listed.server).toMatchObject({ os: 'Ubuntu 22.04.5 LTS', failing: 5, notRun: 2 });
-    expect(listed.attention).toEqual(['5 checks fail']);
+    expect(listed.attention).toEqual(['5 checks fail', '2 checks couldn’t run']);
     expect((await assets.get(org.id, id)).history[0].action).toBe('asset.scan_set_up');
   });
 
@@ -352,6 +376,14 @@ describe('what an asset needs', () => {
     expect(assetAttention(asset, { ...scanned, lastScanAt: null, failing: 0 }, now)[0]).toBe(
       'No scan received yet',
     );
+    // A check that couldn't run never counts as passing.
+    expect(
+      assetAttention(
+        { ...asset, ownerId: 'x', classification: 'internal' },
+        { ...scanned, lastScanAt: '2026-11-09T00:00:00Z', failing: 0, notRun: 1 },
+        now,
+      ),
+    ).toEqual(['1 check couldn’t run']);
   });
 
   it('takes an IP address or a hostname as its address', () => {

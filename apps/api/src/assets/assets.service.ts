@@ -70,9 +70,13 @@ const STALE_SCAN_DAYS = 3;
 const stale = (lastScanAt: string, now: Date) =>
   now.getTime() - new Date(lastScanAt).getTime() > STALE_SCAN_DAYS * 864e5;
 
+const counted = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
 /**
  * What nobody has found out yet, or what its scans found. Not being validated isn't listed: a
- * new register starts that way, and the register notes it under each asset's name.
+ * new register starts that way, and the register notes it under each asset's name. A check that
+ * couldn't run is listed too: it never counts as passing (docs/scans.md, principle 6).
  */
 export function assetAttention(
   asset: Pick<AssetRow, 'ownerId' | 'classification'>,
@@ -82,7 +86,10 @@ export function assetAttention(
 ) {
   const attention: string[] = [];
   if (server?.failing) {
-    attention.push(`${server.failing} ${server.failing === 1 ? 'check fails' : 'checks fail'}`);
+    attention.push(counted(server.failing, 'check fails', 'checks fail'));
+  }
+  if (server?.notRun) {
+    attention.push(counted(server.notRun, 'check couldn’t run', 'checks couldn’t run'));
   }
   if (server?.scanningSince) {
     if (!server.lastScanAt) attention.push('No scan received yet');
@@ -91,8 +98,11 @@ export function assetAttention(
     }
   }
   if (repository?.failing) {
+    attention.push(counted(repository.failing, 'repository check fails', 'repository checks fail'));
+  }
+  if (repository?.notRun) {
     attention.push(
-      `${repository.failing} repository ${repository.failing === 1 ? 'check fails' : 'checks fail'}`,
+      counted(repository.notRun, 'repository check couldn’t run', 'repository checks couldn’t run'),
     );
   }
   // Isolator scans a linked repository daily itself, so an old scan means GitHub didn't answer.

@@ -15,7 +15,9 @@ function ConnectDialog({ installUrl, onClose }: { installUrl: string; onClose: (
       <FormDialogBody>
         <p>
           On GitHub, install the Isolator app on your organization or account, and choose which
-          repositories it may read. You come back here once GitHub has confirmed it’s you.
+          repositories it may read. You come back here once GitHub has confirmed it’s you. Your
+          GitHub account has to administer every repository the app may read, as an owner of the
+          organization does.
         </p>
         <div className="flex flex-col gap-1.5">
           <p className="font-medium">The app can only read:</p>

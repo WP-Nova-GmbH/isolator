@@ -1,5 +1,8 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { agentConfig, normalizeUrl } from './config';
+import { agentConfig, normalizeUrl, savedToken } from './config';
 import {
   createDaemon,
   FAILED_SCAN_GAP,
@@ -8,8 +11,9 @@ import {
   REFUSED_WAIT,
   type DaemonDeps,
 } from './daemon';
-import { unitFile } from './install';
+import { NODE_PATH, unitFile } from './install';
 import { checkIn, sendReport, TokenRefused, type CheckIn } from './isolator';
+import { INSTALL_COMMAND, VERSION } from './version';
 
 const TOKEN = 'isc_0123456789abcdefghijklmnopqrstuv';
 const config = { url: 'https://isolator.example.com', token: TOKEN };
@@ -108,7 +112,7 @@ describe('talking to Isolator', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://isolator.example.com/api/server-scan/check-in');
     expect(init.headers).toMatchObject({ authorization: `Bearer ${TOKEN}` });
-    expect(JSON.parse(String(init.body))).toEqual({ version: '0.1.0' });
+    expect(JSON.parse(String(init.body))).toEqual({ version: VERSION });
   });
 
   it('tells a refused token apart from other failures', async () => {
@@ -141,5 +145,18 @@ describe('settings', () => {
     const unit = unitFile('/usr/bin/node');
     expect(unit).toContain('ExecStart=/usr/bin/node /opt/isowatch/dist/cli.js run');
     expect(unit).toContain('ProtectSystem=strict');
+  });
+
+  it('runs the service with its own Node.js, which only root can change', () => {
+    expect(NODE_PATH).toBe('/opt/isowatch/bin/node');
+  });
+
+  it('keeps the token out of the install command, and remembers it for the same address', () => {
+    expect(INSTALL_COMMAND).toMatch(/ install <Isolator address>$/);
+    const path = join(mkdtempSync(join(tmpdir(), 'isowatch-')), 'isowatch.json');
+    expect(savedToken(config.url, path)).toBeNull();
+    writeFileSync(path, JSON.stringify(config));
+    expect(savedToken(config.url, path)).toBe(TOKEN);
+    expect(savedToken('https://other.example.com', path)).toBeNull();
   });
 });

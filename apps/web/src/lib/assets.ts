@@ -276,6 +276,7 @@ export type ScanState =
   | 'Scan overdue'
   | 'Waiting for first scan'
   | 'Scans stopped'
+  | 'Checks couldn’t run'
   | 'All pass';
 
 /** Where a repository's scans stand, as for a server's. */
@@ -283,9 +284,12 @@ export function repositoryScanState(repository: RepositorySummary) {
   return scanState({ ...repository, scanningSince: repository.linkedSince });
 }
 
-/** Where a server's scans stand, with a label that counts what fails. */
+/**
+ * Where a server's scans stand, with a label that counts what fails. A check that couldn't run
+ * never counts as passing (docs/scans.md, principle 6).
+ */
 export function scanState(
-  server: Pick<ServerSummary, 'scanningSince' | 'lastScanAt' | 'failing'>,
+  server: Pick<ServerSummary, 'scanningSince' | 'lastScanAt' | 'failing' | 'notRun'>,
 ): { state: ScanState; label: string } {
   if (server.failing > 0) return { state: 'Checks fail', label: `${server.failing} failing` };
   if (!server.lastScanAt) {
@@ -294,5 +298,8 @@ export function scanState(
   if (!server.scanningSince) return { state: 'Scans stopped', label: '' };
   const age = Date.now() - new Date(server.lastScanAt).getTime();
   if (age > STALE_SCAN_DAYS * 864e5) return { state: 'Scan overdue', label: '' };
+  if (server.notRun > 0) {
+    return { state: 'Checks couldn’t run', label: `${server.notRun} couldn’t run` };
+  }
   return { state: 'All pass', label: '' };
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { agentConfig, readConfig } from './config';
+import { createInterface } from 'node:readline';
+import { agentConfig, normalizeUrl, readConfig, savedToken } from './config';
 import { createDaemon, jitter } from './daemon';
 import { install, requireRoot, uninstall } from './install';
 import { checkIn, sendReport, TokenRefused, type AgentConfig } from './isolator';
@@ -9,8 +10,10 @@ import { INSTALL_COMMAND, VERSION } from './version';
 const USAGE = `isowatch ${VERSION}: sends this server's scans to Isolator.
 
   ${INSTALL_COMMAND}
-      Checks the token, installs isowatch as a service and starts it. The token comes from
-      the asset's page in Isolator, under Server scan. It can also be given as ISOLATOR_TOKEN.
+      Asks for the token, checks it, installs isowatch as a service and starts it. The token
+      comes from the asset's page in Isolator, under Server scan. Run again to update: Enter
+      keeps the token saved for the same address. Tools that set up servers can give the
+      token as ISOLATOR_TOKEN instead.
 
   isowatch status      Checks in once and says which asset this server reports as.
   isowatch scan        Scans now and sends the scan.
@@ -24,6 +27,33 @@ them can't be read.`;
 
 const log = (line: string) => console.log(line);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The token, asked for rather than taken from the command line: sudo logs a command line, and
+ * anyone on the server can see one while it runs. With no answer, it keeps the token an earlier
+ * install saved for the same address, so running install again updates isowatch.
+ */
+function askToken(url: string): Promise<string> {
+  const fromEnvironment = process.env.ISOLATOR_TOKEN;
+  if (fromEnvironment) return Promise.resolve(fromEnvironment);
+  const saved = savedToken(url);
+  const prompt = saved
+    ? 'Token from the server’s asset in Isolator (Enter keeps the saved one): '
+    : 'Token from the server’s asset in Isolator: ';
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    let answered = false;
+    lines.question(prompt, (answer) => {
+      answered = true;
+      lines.close();
+      resolve(answer.trim() || saved || '');
+    });
+    // Nothing more to read, such as an empty pipe.
+    lines.on('close', () => {
+      if (!answered) resolve(saved ?? '');
+    });
+  });
+}
 
 async function scanAndSend(config: AgentConfig) {
   return sendReport(config, await collect());
@@ -45,8 +75,14 @@ async function main(args: string[]) {
   switch (command) {
     case 'install': {
       requireRoot(INSTALL_COMMAND);
-      const [url, token = process.env.ISOLATOR_TOKEN] = rest;
-      const config = agentConfig(url, token);
+      const [url, ...more] = rest;
+      if (more.length > 0) {
+        throw new Error(
+          'Give only Isolator’s address: isowatch asks for the token, to keep it out of sudo’s log. The token you gave is in that log now, so make a new one on the asset’s page.',
+        );
+      }
+      if (typeof url !== 'string') throw new Error(`Give Isolator’s address: ${INSTALL_COMMAND}`);
+      const config = agentConfig(url, await askToken(normalizeUrl(url)));
       if (config.url.startsWith('http://')) {
         log('Warning: the address isn’t https://, so the token and scans travel unencrypted.');
       }

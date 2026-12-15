@@ -1,6 +1,6 @@
 {
   "name": "@wp-nova/isowatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "isowatch sends a Linux server's operating system, software, open ports and settings to Isolator, the ISMS for ISO/IEC 27001.",
   "license": "MIT",
   "repository": {

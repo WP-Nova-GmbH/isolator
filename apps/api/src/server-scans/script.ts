@@ -15,8 +15,9 @@ export const SERVER_SCAN_SCRIPT = String.raw`#!/bin/sh
 # the SSH server, the firewall and the clock. A scan only reads. It installs, starts and changes
 # nothing, and sends no file contents beyond /etc/os-release and the firewall rules.
 #
-#   sudo sh isolator-scan.sh install <Isolator address> <token>
-#       Saves the address and token, scans once a day, and sends the first scan now.
+#   sudo sh isolator-scan.sh install <Isolator address>
+#       Asks for the token, saves the address and token, scans once a day, and sends the first
+#       scan now. It asks rather than taking the token on the command line, which sudo logs.
 #   sudo isolator-scan             Scans now, with the saved address and token.
 #   sudo isolator-scan print       Shows what a scan sends, and sends nothing.
 #   sudo isolator-scan uninstall   Removes the script, its settings and the daily scan.
@@ -211,11 +212,20 @@ install_scan() {
   [ "$(id -u)" = 0 ] || fail "run install as root, for example with sudo"
   [ -f "$0" ] || fail "download the script first, then run it with sh"
   url=$(printf '%s' "$1" | sed 's:/*$::')
-  token=$2
   case "$url" in
     http://* | https://*) ;;
     *) fail "give Isolator's address, such as https://isolator.example.com" ;;
   esac
+  # Enter keeps the token saved for the same address, so installing again updates the script.
+  saved=
+  if [ -r "$CONF" ] && [ "$(sed -n 's/^url=//p' "$CONF")" = "$url" ]; then
+    saved=$(sed -n 's/^token=//p' "$CONF")
+    printf "Token from the server's asset in Isolator (Enter keeps the saved one): " >&2
+  else
+    printf "Token from the server's asset in Isolator: " >&2
+  fi
+  read -r token || token=
+  [ -n "$token" ] || token=$saved
   case "$url$token" in
     *[!A-Za-z0-9._:/@%~+=_-]*) fail "the address or the token has characters they can't have" ;;
   esac
@@ -266,8 +276,9 @@ command=scan
 
 case "$command" in
   install)
-    [ $# -eq 3 ] || fail "usage: sudo sh isolator-scan.sh install <Isolator address> <token>"
-    install_scan "$2" "$3"
+    [ $# -eq 3 ] && fail "give only the address: the script asks for the token, to keep it out of sudo's log. The token you gave is in that log now, so make a new one on the asset's page."
+    [ $# -eq 2 ] || fail "usage: sudo sh isolator-scan.sh install <Isolator address>"
+    install_scan "$2"
     ;;
   scan)
     load

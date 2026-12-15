@@ -10,7 +10,8 @@ type Outcome = { title: string; message: string } | null;
 /**
  * GitHub sends someone here once they have installed the Isolator app, or changed which
  * repositories it may read. GitHub's word for which installation can be forged, so Isolator
- * first has them sign in on GitHub, and the API checks the installation is one they can reach.
+ * first has them sign in on GitHub, and the API checks the installation is one they can reach,
+ * and that they administer every repository it lets Isolator read.
  */
 export async function githubSetupLoader({
   request,

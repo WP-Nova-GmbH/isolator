@@ -296,7 +296,7 @@ GITHUB_APP_CLIENT_SECRET=...
 GITHUB_APP_PRIVATE_KEY=-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----\n
 ```
 
-Isolator then needs to reach `api.github.com` over HTTPS. An Administrator connects your GitHub organization under **Members and settings → GitHub**, and an Editor links each software asset to its repository on the asset's page. Isolator scans each linked repository once a day. Turn on **Dependabot alerts** in each repository's settings under **Code security**, or its vulnerability checks can't run.
+Isolator then needs to reach `api.github.com` over HTTPS. An Administrator connects your GitHub organization under **Members and settings → GitHub**, signing in on GitHub as someone who administers every repository the App may read, such as an organization owner, and an Editor links each software asset to its repository on the asset's page. Isolator scans each linked repository once a day. Turn on **Dependabot alerts** in each repository's settings under **Code security**, or its vulnerability checks can't run.
 
 Keep the private key as safe as `CLERK_SECRET_KEY`: it can read every repository the App is installed on. To replace it, generate a new key on the App's page, set it, restart, and delete the old key there.
 
