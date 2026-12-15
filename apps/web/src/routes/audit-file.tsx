@@ -14,7 +14,12 @@ import {
 import { api } from '@/lib/api';
 import type { Asset } from '@/lib/assets';
 import type { Incident } from '@/lib/incidents';
-import { readinessData, readinessGroups } from '@/lib/readiness';
+import {
+  readinessData,
+  readinessGroups,
+  readinessSummary,
+  type ReadinessSummary,
+} from '@/lib/readiness';
 import type { EvidenceItem } from '@/lib/soa';
 import type { Supplier } from '@/lib/suppliers';
 
@@ -85,11 +90,39 @@ function parts(data: AuditFileData) {
   ];
 }
 
+/** What the Readiness checklist still lacks: gaps first, then what only a Member can settle. */
+function ChecklistNotice({ missing, review }: Pick<ReadinessSummary, 'missing' | 'review'>) {
+  if (missing.length === 0 && review.length === 0) return null;
+  const items = (count: number) => (count === 1 ? '1 item' : `${count} items`);
+  const needs = review.length === 1 ? 'needs' : 'need';
+  const toReview = `${items(review.length)} ${needs} your review`;
+  return (
+    <Alert>
+      <AlertTitle>
+        {missing.length > 0
+          ? `${items(missing.length)} on the Readiness checklist ${missing.length === 1 ? 'is' : 'are'} missing`
+          : `${items(review.length)} on the Readiness checklist ${needs} your review`}
+      </AlertTitle>
+      <AlertDescription>
+        {missing.length > 0 && (
+          <p>{missing.map((item) => `${item.ref} ${item.title}`).join(', ')}.</p>
+        )}
+        <p>
+          {review.length > 0 &&
+            (missing.length > 0
+              ? `${toReview} as well, which Isolator can’t check from your records. `
+              : 'Isolator can’t check them from your records. ')}
+          <TextLink to="/">Open the checklist</TextLink>
+        </p>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 export function AuditFile() {
   const data = useLoaderData<typeof auditFileLoader>();
-  const missing = readinessGroups(data)
-    .flatMap((group) => group.items)
-    .filter((item) => item.state === 'Missing').length;
+  const items = readinessGroups(data).flatMap((group) => group.items);
+  const { missing, review } = readinessSummary(items);
 
   return (
     <>
@@ -98,14 +131,7 @@ export function AuditFile() {
         description="Everything you show the certification body."
       />
 
-      {missing > 0 && (
-        <Alert>
-          <AlertTitle>{missing} items on the Readiness checklist are missing</AlertTitle>
-          <AlertDescription>
-            <TextLink to="/">Open the checklist</TextLink>
-          </AlertDescription>
-        </Alert>
-      )}
+      <ChecklistNotice missing={missing} review={review} />
 
       <Alert>
         <AlertTitle>Export not built yet</AlertTitle>

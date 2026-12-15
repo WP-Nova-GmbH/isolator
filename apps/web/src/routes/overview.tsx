@@ -1,7 +1,9 @@
+import { InfoIcon } from 'lucide-react';
+import { Fragment } from 'react';
 import { Link, useLoaderData } from 'react-router';
 import { PageHeader } from '@/components/page-header';
 import { StateBadge } from '@/components/state-badge';
-import { GroupRow, MainCell, Ref, TextLink } from '@/components/table-parts';
+import { GroupRow, MainCell, NoValue, Ref, TextLink } from '@/components/table-parts';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,12 +15,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/lib/api';
 import { longDate } from '@/lib/dates';
 import { useAppData } from '@/lib/members';
 import {
+  documentationLabels,
+  nextStep,
   readinessData,
   readinessGroups,
+  readinessSummary,
   type ReadinessGroup,
   type ReadinessItem,
 } from '@/lib/readiness';
@@ -29,46 +35,12 @@ export async function overviewLoader() {
   return { ...data, evidence };
 }
 
-type RiskData = Pick<Awaited<ReturnType<typeof overviewLoader>>, 'risks' | 'assessments'>;
-
-function nextStep({ risks, assessments }: RiskData, items: ReadinessItem[]) {
-  const unconfirmed = risks.filter((risk) => !risk.confirmation).length;
-  if (unconfirmed > 0) {
-    return {
-      text:
-        unconfirmed === 1
-          ? '1 risk has no Confirmation yet.'
-          : `${unconfirmed} risks have no Confirmation yet.`,
-      to: '/risks',
-      label: 'Review risks',
-    };
-  }
-  if (assessments.some((assessment) => !assessment.completed)) {
-    return {
-      text: 'Every risk has a Confirmation. Complete the Risk assessment.',
-      to: '/risks/assessments',
-      label: 'Open Risk assessment',
-    };
-  }
-  const next = items.find((item) => item.state !== 'Done');
-  if (next) {
-    return {
-      text: `Next on the checklist: ${next.title}.`,
-      to: next.where.to,
-      label: `Open ${next.where.label}`,
-    };
-  }
-  return { text: 'The checklist is done.', to: '/audit-file', label: 'Open Audit file' };
-}
-
 export function Overview() {
   const data = useLoaderData<typeof overviewLoader>();
   const { me } = useAppData();
   const groups = readinessGroups(data);
   const items = groups.flatMap((group) => group.items);
-  const done = items.filter((item) => item.state === 'Done').length;
-  const drafted = items.filter((item) => item.state === 'Drafted').length;
-  const missing = items.filter((item) => item.state === 'Missing').length;
+  const { tracked, done, drafted, missing, review } = readinessSummary(items);
   const expired = data.evidence.find((item) => item.state === 'Expired');
   const next = nextStep(data, items);
 
@@ -93,26 +65,36 @@ export function Overview() {
           <div className="flex flex-col gap-0.5">
             <span className="text-xs font-medium text-muted-foreground">Readiness</span>
             <span className="text-[1.75rem] leading-8 font-semibold tracking-[-0.02em] tabular-nums">
-              {done} of {items.length} done
+              {done} of {tracked} done
             </span>
           </div>
           <div
             role="img"
-            aria-label={`${done} done, ${drafted} drafted, ${missing} missing`}
+            aria-label={`${done} done, ${drafted} drafted, ${missing.length} missing`}
             className="flex h-2 gap-0.75"
           >
             <span className="min-w-2 rounded-full bg-success" style={{ flex: `${done} 1 0` }} />
             <span className="min-w-2 rounded-full bg-info" style={{ flex: `${drafted} 1 0` }} />
             <span
               className="min-w-2 rounded-full bg-neutral-subtle"
-              style={{ flex: `${missing} 1 0` }}
+              style={{ flex: `${missing.length} 1 0` }}
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StateBadge kind="readiness" state="Done" label={`${done} Done`} />
             <StateBadge kind="readiness" state="Drafted" label={`${drafted} Drafted`} />
-            <StateBadge kind="readiness" state="Missing" label={`${missing} Missing`} />
+            <StateBadge kind="readiness" state="Missing" label={`${missing.length} Missing`} />
+            <StateBadge
+              kind="readiness"
+              state="Review needed"
+              label={`${review.length} to review`}
+            />
           </div>
+          <p className="text-xs text-muted-foreground">
+            Counts what Isolator can check in your records. Optional documents never count against
+            it, and what is to review needs your own judgement. A complete checklist doesn’t
+            guarantee the certificate.
+          </p>
         </Card>
         <Card
           aria-label="Next step"
@@ -132,7 +114,10 @@ export function Overview() {
           <TableHeader>
             <TableRow>
               <TableHead>Ref</TableHead>
-              <TableHead>What the certificate needs</TableHead>
+              <TableHead>Requirement</TableHead>
+              <TableHead>
+                <DocumentationHeading />
+              </TableHead>
               <TableHead>Where</TableHead>
               <TableHead>State</TableHead>
             </TableRow>
@@ -148,18 +133,62 @@ export function Overview() {
   );
 }
 
+function DocumentationHeading() {
+  return (
+    <span className="inline-flex items-center gap-1">
+      Documentation
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="What Required, Conditional and Optional mean"
+            className="rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <InfoIcon className="size-3.5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="flex-col items-start gap-1">
+          <p>
+            <strong>Required:</strong> the standard asks for it to be documented.
+          </p>
+          <p>
+            <strong>Conditional:</strong> documented where the situation calls for it, or as far
+            as your ISMS needs it.
+          </p>
+          <p>
+            <strong>Optional:</strong> no document of its own is asked for. The requirement
+            itself still applies.
+          </p>
+        </TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
+
 function ReadinessRows({ group }: { group: ReadinessGroup }) {
   return (
     <>
-      <GroupRow colSpan={4}>{group.title}</GroupRow>
+      <GroupRow colSpan={5}>{group.title}</GroupRow>
       {group.items.map((item) => (
-        <TableRow key={item.title}>
+        <TableRow key={item.id}>
           <TableCell>
             <Ref>{item.ref}</Ref>
           </TableCell>
           <MainCell>{item.title}</MainCell>
           <TableCell>
-            <TextLink to={item.where.to}>{item.where.label}</TextLink>
+            <Documentation item={item} />
+          </TableCell>
+          <TableCell>
+            {item.where.length === 0 ? (
+              <NoValue>Manual review</NoValue>
+            ) : (
+              item.where.map((link, index) => (
+                <Fragment key={link.to}>
+                  {index > 0 && ' and '}
+                  <TextLink to={link.to}>{link.label}</TextLink>
+                </Fragment>
+              ))
+            )}
           </TableCell>
           <TableCell>
             <StateBadge kind="readiness" state={item.state} />
@@ -167,5 +196,22 @@ function ReadinessRows({ group }: { group: ReadinessGroup }) {
         </TableRow>
       ))}
     </>
+  );
+}
+
+/** Plain text, so it never reads as a state. */
+function Documentation({ item: { documentation } }: { item: ReadinessItem }) {
+  if (!documentation) {
+    return (
+      <span className="text-muted-foreground">
+        <span aria-hidden>—</span>
+        <span className="sr-only">Decided per control in the SoA</span>
+      </span>
+    );
+  }
+  return (
+    <span className={documentation === 'required' ? undefined : 'text-muted-foreground'}>
+      {documentationLabels[documentation]}
+    </span>
   );
 }

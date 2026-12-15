@@ -52,7 +52,7 @@
 
 **Register** – a list of records of one kind, each with its own lifecycle: risks, assets, suppliers, incidents, nonconformities.
 
-**Readiness checklist** – everything clauses 4–10 and Annex A need for the certificate, each item marked done, drafted or missing.
+**Readiness checklist** – everything clauses 4–10 and Annex A need for the certificate, each item marked done, drafted or missing, or review needed where only a Member can judge it from what Isolator holds. Each item says whether the standard asks for it to be documented: required, conditional or optional. Optional documentation never makes the requirement itself optional, and a missing optional Document is never a gap. Done means the record is there, not that it meets the standard.
 
 **Audit file** – everything an Organization shows a certification body: its SoA, registers, Documents, Evidence and Audit trail.
 

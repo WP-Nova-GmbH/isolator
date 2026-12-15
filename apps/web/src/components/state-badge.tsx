@@ -2,7 +2,9 @@ import { Badge } from '@/components/ui/badge';
 
 // The one place domain states map to tones. See docs/design-system.md.
 const tones = {
-  readiness: { Done: 'success', Drafted: 'info', Missing: 'neutral' },
+  // Review needed: Isolator can't tell from the records, so a Member judges it. Neutral, as it
+  // isn't a fault.
+  readiness: { Done: 'success', Drafted: 'info', 'Review needed': 'neutral', Missing: 'neutral' },
   control: {
     Implemented: 'success',
     Partial: 'warning',
