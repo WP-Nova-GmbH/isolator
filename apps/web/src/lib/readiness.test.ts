@@ -186,7 +186,7 @@ describe('the checklist', () => {
     expect(rows).toEqual([
       ['4.1', 'Organization context', 'optional'],
       ['4.2', 'Interested parties and their requirements', 'optional'],
-      ['4.2', 'Legal and regulatory requirements', 'optional'],
+      ['4.2', 'Legal and regulatory requirements', 'conditional'],
       ['4.3', 'ISMS scope', 'required'],
       ['4.4', 'ISMS processes', 'optional'],
       ['5.1', 'Leadership and commitment', 'optional'],
@@ -212,7 +212,7 @@ describe('the checklist', () => {
       ['8.3', 'Risk treatment results', 'required'],
       ['9.1', 'Monitoring and measurement plan', 'optional'],
       ['9.1', 'Performance evaluation results', 'required'],
-      ['9.2.1', 'Internal audit report', 'required'],
+      ['9.2.2', 'Internal audit report', 'required'],
       ['9.2.2', 'Internal audit programme and implementation', 'required'],
       ['9.3', 'Management review', 'required'],
       ['10.1', 'Continual improvement', 'optional'],
@@ -363,10 +363,40 @@ describe('conditional documentation', () => {
     expect(state('nonconformities', { nonconformities: [nonconformity(true)] })).toBe('Done');
   });
 
-  it('is never Missing', () => {
+  it('is never Missing while the records can’t show the condition applies', () => {
     for (const entry of items().filter((candidate) => candidate.documentation === 'conditional')) {
       expect(entry.state).not.toBe('Missing');
     }
+  });
+});
+
+describe('legal and regulatory requirements (4.2)', () => {
+  const legal = 'legal_requirements';
+  const a531 = (applicable: boolean): SoaEntry => ({
+    ...soaEntry('organizational', false),
+    ref: 'A.5.31',
+    applicable,
+  });
+
+  it('need a Document while the SoA includes A.5.31', () => {
+    const applies = { soa: [a531(true)] };
+    expect(state(legal, applies)).toBe('Missing');
+    expect(readinessSummary(items(applies)).missing.map((entry) => entry.id)).toContain(legal);
+    expect(state(legal, { ...applies, documents: [document(legal, false)] })).toBe('Drafted');
+    expect(state(legal, { ...applies, documents: [document(legal)] })).toBe('Done');
+  });
+
+  it('are left to a review once the SoA excludes A.5.31, or has no entry for it', () => {
+    const excluded = { soa: [a531(false)] };
+    expect(state(legal, excluded)).toBe('Review needed');
+    expect(readinessSummary(items(excluded)).missing.map((entry) => entry.id)).not.toContain(legal);
+    expect(state(legal)).toBe('Review needed');
+    expect(state(legal, { ...excluded, documents: [document(legal)] })).toBe('Done');
+  });
+
+  it('only count the Document of their own kind', () => {
+    const applies = { soa: [a531(true)], documents: [document('interested_parties')] };
+    expect(state(legal, applies)).toBe('Missing');
   });
 });
 
@@ -524,7 +554,6 @@ describe('progress', () => {
     const summary = readinessSummary(items(withDocuments(document('scope'))));
     expect(summary.missing.map((entry) => entry.ref)).not.toContain('4.3');
     expect(summary.missing.some((entry) => entry.documentation === 'optional')).toBe(false);
-    expect(summary.missing.some((entry) => entry.documentation === 'conditional')).toBe(false);
   });
 });
 

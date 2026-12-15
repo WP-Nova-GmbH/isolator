@@ -152,6 +152,26 @@ function optionalDocument(
   };
 }
 
+/**
+ * 4.2 asks for no Document, but A.5.31 asks for these requirements to be documented. So the
+ * Document is needed while the SoA includes A.5.31, and optional once it excludes it. Without an
+ * entry for A.5.31 Isolator can't tell, so a Member reviews it.
+ */
+function legalRequirementsItem(documents: IsmsDocument[], soa: SoaEntry[]): ReadinessItem {
+  const kind = 'legal_requirements';
+  const control = soa.find((entry) => entry.ref === 'A.5.31');
+  const progress = documentProgress(documents, kind);
+  return {
+    id: kind,
+    ref: '4.2',
+    title: 'Legal and regulatory requirements',
+    documentation: 'conditional',
+    kind,
+    where: [kindLink(kind)],
+    state: progress ?? (control?.applicable ? 'Missing' : 'Review needed'),
+  };
+}
+
 /** Criteria saved in Isolator, or written into the risk assessment methodology. Never both. */
 function criteriaState(criteria: RiskCriteria, documents: IsmsDocument[]): ReadinessState {
   if (criteria.saved) return 'Done';
@@ -262,8 +282,9 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
     objectives: required('6.2', 'Information security objectives', 'objectives'),
     competence: required('7.2', 'Competence records', 'competence'),
     performance: required('9.1', 'Performance evaluation results', 'performance_report'),
-    auditReport: required('9.2.1', 'Internal audit report', 'internal_audit_report'),
-    // Evidence of the programme can sit in the audit reports themselves.
+    // Both under 9.2.2, which asks for evidence of the audit results and of the programme being
+    // carried out; 9.2.1 asks for none. The reports can be that evidence for the programme too.
+    auditReport: required('9.2.2', 'Internal audit report', 'internal_audit_report'),
     auditProgramme: required(
       '9.2.2',
       'Internal audit programme and implementation',
@@ -281,7 +302,7 @@ export function readinessGroups(data: ReadinessData): ReadinessGroup[] {
       items: [
         optional('4.1', 'Organization context', 'organization_context'),
         optional('4.2', 'Interested parties and their requirements', 'interested_parties'),
-        optional('4.2', 'Legal and regulatory requirements', 'legal_requirements'),
+        legalRequirementsItem(documents, soa),
         asked.scope,
         optional('4.4', 'ISMS processes', 'process_overview'),
       ],
