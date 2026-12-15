@@ -35,6 +35,11 @@ export class FilesController {
     return this.files.store(member, upload);
   }
 
+  @Get(':id/details')
+  details(@Member() member: CurrentMember, @Param('id', ParseUUIDPipe) id: string) {
+    return this.files.details(member.organizationId, id);
+  }
+
   @Get(':id')
   @Header('X-Content-Type-Options', 'nosniff')
   async download(@Member() member: CurrentMember, @Param('id', ParseUUIDPipe) id: string) {

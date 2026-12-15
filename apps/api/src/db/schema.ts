@@ -19,6 +19,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { AuditAction, AuditRecordType, AuditValue } from '../audit/audit-trail';
 import type { RegisterEntry } from '../risks/risk-decision';
+import type { RepositoryFacts } from '../repository-scans/facts';
+import type { ServerFacts } from '../server-scans/report';
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -42,7 +44,7 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    // Clerk holds sign-in. Empty until someone added before Clerk first signs in.
+    // Clerk holds sign-in. Empty for someone from before Clerk until the API opens their account.
     clerkUserId: text('clerk_user_id').unique(),
     name: text('name').notNull(),
     // A copy of what Clerk has, which is what keeps addresses unique.
@@ -505,6 +507,8 @@ export const assets = pgTable(
     classification: classification('classification'),
     // Where it is: offices, data centres, cloud regions.
     location: text('location').notNull().default(''),
+    // A server's IP address or hostname. Empty for anything that has none.
+    address: text('address').notNull().default(''),
     validation: assetValidation('validation').notNull().default('unvalidated'),
     // Where the record came from, such as an inventory export or an interview.
     source: text('source').notNull().default(''),
@@ -551,6 +555,169 @@ export const assetSuppliers = pgTable(
       name: 'asset_suppliers_supplier_fk',
       columns: [t.organizationId, t.supplierId],
       foreignColumns: [suppliers.organizationId, suppliers.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+// Lets one server send its scans, with the agent or the script. Isolator keeps only the token's
+// hash, so a new token replaces it. See docs/adr/0008-servers-send-their-own-scans.md.
+export const scanTokens = pgTable(
+  'scan_tokens',
+  {
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    // The isowatch version that last checked in. Null while scans come from the script.
+    agentVersion: text('agent_version'),
+    // When the server last checked in or sent a scan.
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    // When a Member last asked for a scan now. The agent sends one at its next check-in.
+    scanRequestedAt: timestamp('scan_requested_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.assetId] }),
+    foreignKey({
+      name: 'scan_tokens_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'scan_tokens_creator_fk',
+      columns: [t.organizationId, t.createdBy],
+      foreignColumns: [members.organizationId, members.id],
+    }),
+  ],
+);
+
+// A GitHub account or organization that installed the Isolator GitHub App, connected to this
+// Organization by an Administrator. Isolator reads its repositories with the App's own key, so
+// no GitHub credential is stored. See docs/adr/0009-repositories-are-read-through-a-github-app.md.
+export const githubInstallations = pgTable(
+  'github_installations',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    // GitHub's ID for the installation.
+    installationId: bigint('installation_id', { mode: 'number' }).notNull(),
+    // The GitHub account it is installed on, such as "wp-nova".
+    account: text('account').notNull(),
+    // "Organization" or "User", as GitHub names them.
+    accountType: text('account_type').notNull(),
+    connectedBy: uuid('connected_by').notNull(),
+    connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.installationId] }),
+    foreignKey({
+      name: 'github_installations_connected_by_fk',
+      columns: [t.organizationId, t.connectedBy],
+      foreignColumns: [members.organizationId, members.id],
+    }),
+  ],
+);
+
+// The GitHub repository holding a software asset's source code. One per asset.
+export const assetRepositories = pgTable(
+  'asset_repositories',
+  {
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    installationId: bigint('installation_id', { mode: 'number' }).notNull(),
+    // GitHub's ID for the repository, which stays the same when it is renamed or moved.
+    repositoryId: bigint('repository_id', { mode: 'number' }).notNull(),
+    // "owner/name" as GitHub last named it.
+    fullName: text('full_name').notNull(),
+    linkedBy: uuid('linked_by').notNull(),
+    linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().defaultNow(),
+    // When a Member last asked for a scan now.
+    scanRequestedAt: timestamp('scan_requested_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.assetId] }),
+    foreignKey({
+      name: 'asset_repositories_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
+    }).onDelete('cascade'),
+    // Disconnecting a GitHub account unlinks its repositories.
+    foreignKey({
+      name: 'asset_repositories_installation_fk',
+      columns: [t.organizationId, t.installationId],
+      foreignColumns: [githubInstallations.organizationId, githubInstallations.installationId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'asset_repositories_linked_by_fk',
+      columns: [t.organizationId, t.linkedBy],
+      foreignColumns: [members.organizationId, members.id],
+    }),
+  ],
+);
+
+// Where a scan's facts came from: a server that sent them, or a repository Isolator read on GitHub.
+export const scanSource = pgEnum('scan_source', ['server', 'repository']);
+
+// One scan of an asset. Only an asset's latest scan of each source keeps everything it found
+// (`facts`); older ones keep their summary and the result of each check.
+export const scans = pgTable(
+  'scans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    source: scanSource('source').notNull().default('server'),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    // The operating system as the server names it, such as "Ubuntu 24.04.1 LTS".
+    os: text('os'),
+    // Installed packages on a server, dependencies in a repository.
+    packageCount: integer('package_count').notNull().default(0),
+    facts: jsonb('facts').$type<ServerFacts | RepositoryFacts>(),
+    results: jsonb('results').$type<Record<string, FindingStatusValue>>().notNull(),
+  },
+  (t) => [
+    index('scans_asset_idx').on(t.assetId, t.receivedAt),
+    foreignKey({
+      name: 'scans_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const findingStatus = pgEnum('finding_status', ['passed', 'failed', 'not_run']);
+
+type FindingStatusValue = (typeof findingStatus.enumValues)[number];
+
+// The latest result of one check on one asset. It stays the same row from scan to scan, so it
+// knows since when a check has failed.
+export const findings = pgTable(
+  'findings',
+  {
+    organizationId: uuid('organization_id').notNull(),
+    assetId: uuid('asset_id').notNull(),
+    // A check's ID never changes meaning. See server-scans/checks.ts and
+    // repository-scans/checks.ts.
+    checkId: text('check_id').notNull(),
+    status: findingStatus('status').notNull(),
+    // What the check found, such as "PermitRootLogin is yes".
+    detail: text('detail').notNull().default(''),
+    // When it started failing. Null once it passes. A run that couldn't check keeps it, since the
+    // problem isn't known to be fixed, and the next failure counts on from it.
+    failingSince: timestamp('failing_since', { withTimezone: true }),
+    // When its status last changed.
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    scanId: uuid('scan_id')
+      .notNull()
+      .references(() => scans.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.assetId, t.checkId] }),
+    foreignKey({
+      name: 'findings_asset_fk',
+      columns: [t.organizationId, t.assetId],
+      foreignColumns: [assets.organizationId, assets.id],
     }).onDelete('cascade'),
   ],
 );

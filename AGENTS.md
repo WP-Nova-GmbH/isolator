@@ -14,7 +14,7 @@ Never reproduce ISO/IEC 27001 or 27002 control text: it is copyrighted. Control 
 
 ## Data
 
-Every customer-owned table carries `organization_id` and every query on it must be scoped by it. The control catalog (`controls`) is the only global table.
+Every customer-owned table carries `organization_id` and every query on it must be scoped by it. The control catalog (`controls`) is the only global table. A query may skip the scope only to find which Organization something belongs to, and everything after it is scoped by what it found: a server's scan token ([ADR 0008](docs/adr/0008-servers-send-their-own-scans.md)), the Repository scan timer ([ADR 0009](docs/adr/0009-repositories-are-read-through-a-github-app.md)), and opening Clerk accounts at start ([ADR 0006](docs/adr/0006-sign-in-with-clerk.md)). A new exception needs an ADR.
 
 ## UI
 

@@ -18,7 +18,7 @@
 
 **Statement of Applicability (SoA)** – per Organization, one entry per control, including its own, stating whether it applies, why, and its implementation status.
 
-**Asset** – something of value to the organization that needs protecting: information, software, hardware, services, people, sites. It is planned or operational, and has a business owner, who is accountable for it, and a technical owner, who runs it; either can be unassigned and its classification unknown. Its record keeps its locations, its source (where the record came from, such as an inventory export) and whether it has been validated against the asset itself.
+**Asset** – something of value to the organization that needs protecting: information, software, hardware, services, people, sites. It is planned or operational, and has a business owner, who is accountable for it, and a technical owner, who runs it; either can be unassigned and its classification unknown. Its record keeps its locations, a server's IP address or hostname, its source (where the record came from, such as an inventory export) and whether it has been validated against the asset itself.
 
 **Supplier** – an outside company providing a product or service the Organization relies on. An asset links to every Supplier it depends on, such as the cloud provider and the partner who runs it. Its owner can be unassigned, and its criticality, whether it handles personal data and its contract term (an end date, or rolling until notice) can be unknown; the Supplier lists what is still unknown as needing attention.
 
@@ -58,9 +58,19 @@
 
 **Audit trail** – an Organization's permanent record of who changed what, when and why. Entries can't be edited or removed. Deleting a record takes it out of its register, never out of the Audit trail, and only a draft nobody ever confirmed can be deleted.
 
-**Scan** – an automated check against an organization's systems (cloud accounts, identity provider, endpoints, external surface) that produces findings.
+**Scan** – an automated check against an organization's systems (cloud accounts, identity provider, endpoints, source code repositories, external surface) that produces findings.
 
-**Finding** – a single result of a scan, which may raise or update a risk or count as evidence for a control.
+**Server scan** – a Scan a server sends itself, once a day or when a Member chooses Scan now, for the asset it is recorded as: its operating system, installed software, waiting updates, open ports, and the settings of its SSH server, firewall and clock. The Agent or the scan script on the server collects them with the asset's scan token; Isolator checks them.
+
+**Repository scan** – a Scan Isolator runs itself of the GitHub repository holding a software asset's source code, once a day, right after the repository is linked, or when a Member chooses Scan now: the packages the software depends on, with their versions, and GitHub's open Dependabot alerts on them. Isolator reads them through the Isolator GitHub App, which can only read.
+
+**GitHub connection** – a GitHub organization or account that installed the Isolator GitHub App, connected to an Organization by an Administrator who administers every repository it lets Isolator read on GitHub. It lets Isolator read the repositories it was given on GitHub, so a software asset can be linked to one. Disconnecting it unlinks them; their scans stay on record.
+
+**Agent** – isowatch, the service installed on a server from npm (`@wp-nova/isowatch`) with the asset's scan token. It checks in with Isolator every minute and sends a Server scan when Isolator says one is due. Isolator never reaches into the server.
+
+**Check** – one thing a Scan tests, with an ID that never changes meaning, such as "SSH refuses passwords". It names the Annex A controls it says something about.
+
+**Finding** – a single result of a scan: one check on one asset, passed, failed or couldn't run. It stays the same record from scan to scan, so it knows since when it has failed. It may raise or update a risk or count as evidence for a control.
 
 **Evidence** – a file or a link to a Document showing a control is operating (screenshot, scan result, log export), attached to an SoA entry, with the date it carries if that is known. It has no versions and needs no Confirmation.
 

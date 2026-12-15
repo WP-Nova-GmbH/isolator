@@ -6,9 +6,20 @@ export const PAGE_SIZES = [25, 50, 100] as const;
 /** Search, sort, page and page size of a list, kept in the URL so a list can be linked to. */
 const TABLE_PARAM = /^(?:[a-z]+-)?(?:q|sort|page|size)$/;
 
+/**
+ * Selects that narrow a list on the page, such as the asset register's `?type=hardware`. Like
+ * search and sort they never reload data, so no loader may read them.
+ */
+export const LIST_FILTERS = ['type', 'classification', 'owner'] as const;
+
+export type ListFilter = (typeof LIST_FILTERS)[number];
+
+const viewOnly = (key: string) =>
+  TABLE_PARAM.test(key) || (LIST_FILTERS as readonly string[]).includes(key);
+
 function withoutTableParams(url: URL) {
   const params = new URLSearchParams(url.search);
-  for (const key of [...params.keys()]) if (TABLE_PARAM.test(key)) params.delete(key);
+  for (const key of [...params.keys()]) if (viewOnly(key)) params.delete(key);
   params.sort();
   return params.toString();
 }
@@ -102,4 +113,28 @@ export function useTableParams(prefix = '') {
   }
 
   return [state, update] as const;
+}
+
+/**
+ * One of a list's select filters, read from and written to the URL. Choosing a value starts the
+ * list again on its first page, and the empty value removes the param.
+ */
+export function useListFilter(name: ListFilter) {
+  const [params, setParams] = useSearchParams();
+  const value = params.get(name) ?? '';
+
+  function set(next: string) {
+    setParams(
+      (current) => {
+        const updated = new URLSearchParams(current);
+        if (next) updated.set(name, next);
+        else updated.delete(name);
+        updated.delete('page');
+        return updated;
+      },
+      { preventScrollReset: true },
+    );
+  }
+
+  return [value, set] as const;
 }

@@ -14,6 +14,7 @@ import {
   FormDialogFooter,
 } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
+import { GitHubSettings } from '@/components/github-settings';
 import { InvitationDialog } from '@/components/invitation-dialog';
 import { PageHeader, SectionHeader } from '@/components/page-header';
 import { columnHelper, DataTable, sortByOrder } from '@/components/data-table';
@@ -24,6 +25,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { api, attempt, refused } from '@/lib/api';
 import { invitationLink } from '@/lib/auth';
+import type { GitHubStatus } from '@/lib/github';
 import {
   roleDescriptions,
   roleLabels,
@@ -35,8 +37,12 @@ import {
 } from '@/lib/members';
 import { useFormFetcher } from '@/lib/use-form-fetcher';
 
-export function membersLoader() {
-  return api<Invitation[]>('/invitations');
+export async function membersLoader() {
+  const [invitations, github] = await Promise.all([
+    api<Invitation[]>('/invitations'),
+    api<GitHubStatus>('/github'),
+  ]);
+  return { invitations, github };
 }
 
 export async function membersAction({ request }: ActionFunctionArgs) {
@@ -65,6 +71,8 @@ export async function membersAction({ request }: ActionFunctionArgs) {
         return api('/organization', { method: 'PUT', body: { name: form.get('name') } });
       case 'change-role':
         return api(`/members/${id}/role`, { method: 'PUT', body: { role: form.get('role') } });
+      case 'disconnect-github':
+        return api(`/github/installations/${id}`, { method: 'DELETE' });
     }
   });
 }
@@ -220,7 +228,7 @@ const invitationActions = invitation.display({
 export function Members() {
   const { me, members } = useAppData();
   const { canAdminister } = usePermissions();
-  const invitations = useLoaderData<typeof membersLoader>();
+  const { invitations, github } = useLoaderData<typeof membersLoader>();
   // Only an Administrator gets the buttons, so the columns depend on the role.
   const memberColumnsFor = useMemo(
     () => (canAdminister ? [...memberColumns, memberActions] : memberColumns),
@@ -319,6 +327,8 @@ export function Members() {
           <Fact label="Organization name">{me.organizationName}</Fact>
         </Facts>
       </section>
+
+      <GitHubSettings status={github} canAdminister={canAdminister} />
 
     </>
   );

@@ -13,9 +13,9 @@ import {
   type LoaderFunctionArgs,
 } from 'react-router';
 import { DetailLayout } from '@/components/detail-layout';
-import { DownloadButton } from '@/components/download-button';
 import { Fact, Facts } from '@/components/facts';
 import { Field, FieldGrid } from '@/components/field';
+import { FileLink } from '@/components/file-link';
 import { EditDialog, FormDialog, FormDialogBody, FormDialogFooter } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
 import { HistoryList } from '@/components/history-list';
@@ -166,7 +166,7 @@ function FileLocation({ file }: { file: SupplierFile }) {
   const { location, upload } = file;
   return (
     <div className="flex flex-col items-start gap-0.5">
-      {upload && <DownloadButton file={upload} />}
+      {upload && <FileLink file={upload} />}
       {location &&
         (/^https?:\/\//i.test(location) ? (
           <a href={location} target="_blank" rel="noreferrer" className="text-link hover:underline">

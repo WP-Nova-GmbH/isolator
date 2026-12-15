@@ -9,11 +9,24 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { recordEvent } from '../audit/audit-trail';
 import { DB, type Database } from '../db/db.module';
-import { documentVersions, evidence, storedFiles, supplierFiles } from '../db/schema';
+import {
+  controls,
+  documents,
+  documentVersions,
+  evidence,
+  members,
+  soaEntries,
+  storedFiles,
+  supplierFiles,
+  suppliers,
+  users,
+} from '../db/schema';
 import type { CurrentMember } from '../members/current-member';
+import { soaRef, soaTitle } from '../soa/soa.service';
+import { formatSupplierRef } from '../suppliers/supplier-rules';
 import type { FileStorages } from './storage-config';
 import type { VirusScanner } from './virus-scanner';
 
@@ -109,6 +122,79 @@ export class FilesService {
       .where(and(eq(storedFiles.organizationId, organizationId), eq(storedFiles.id, id)));
     if (!file) throw new NotFoundException('This file does not exist.');
     return file;
+  }
+
+  /** What the file viewer shows: who added the file, when, and the record it belongs to. */
+  async details(organizationId: string, id: string) {
+    const file = await this.find(organizationId, id);
+    const [uploader] = await this.db
+      .select({ name: users.name })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(and(eq(members.organizationId, organizationId), eq(members.id, file.uploadedById)));
+    return {
+      ...this.summary(file),
+      uploadedAt: file.createdAt,
+      uploadedBy: uploader?.name ?? null,
+      belongsTo: await this.belongsTo(organizationId, id),
+    };
+  }
+
+  /** The Evidence, Document version or Supplier file that links to an upload. One at most. */
+  private async belongsTo(organizationId: string, id: string) {
+    const [proof] = await this.db
+      .select({ title: evidence.title, entry: soaEntries, control: controls })
+      .from(evidence)
+      .innerJoin(soaEntries, eq(soaEntries.id, evidence.soaEntryId))
+      .leftJoin(controls, eq(controls.id, soaEntries.controlId))
+      .where(and(eq(evidence.organizationId, organizationId), eq(evidence.storedFileId, id)));
+    if (proof) {
+      return {
+        kind: 'evidence' as const,
+        title: proof.title,
+        ref: soaRef(proof.entry, proof.control),
+        entryTitle: soaTitle(proof.entry, proof.control),
+      };
+    }
+    const [version] = await this.db
+      .select({ version: documentVersions.version, document: documents })
+      .from(documentVersions)
+      .innerJoin(documents, eq(documents.id, documentVersions.documentId))
+      .where(
+        and(
+          eq(documentVersions.organizationId, organizationId),
+          eq(documentVersions.storedFileId, id),
+          isNull(documents.deletedAt),
+        ),
+      );
+    if (version) {
+      return {
+        kind: 'document' as const,
+        title: version.document.title,
+        documentId: version.document.id,
+        version: version.version,
+      };
+    }
+    const [paper] = await this.db
+      .select({ title: supplierFiles.title, supplier: suppliers })
+      .from(supplierFiles)
+      .innerJoin(suppliers, eq(suppliers.id, supplierFiles.supplierId))
+      .where(
+        and(
+          eq(supplierFiles.organizationId, organizationId),
+          eq(supplierFiles.storedFileId, id),
+          isNull(suppliers.deletedAt),
+        ),
+      );
+    if (paper) {
+      return {
+        kind: 'supplier' as const,
+        title: paper.title,
+        ref: formatSupplierRef(paper.supplier.number),
+        supplierName: paper.supplier.name,
+      };
+    }
+    return null;
   }
 
   async open(organizationId: string, id: string) {

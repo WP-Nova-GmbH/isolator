@@ -2,7 +2,7 @@ import { XIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useFetcher } from 'react-router';
 import { columnHelper, DataTable, sortByOrder } from '@/components/data-table';
-import { DownloadButton } from '@/components/download-button';
+import { FileLink } from '@/components/file-link';
 import { UNKNOWN } from '@/components/owner-select';
 import { StateBadge } from '@/components/state-badge';
 import { dataCell, mainCell, Ref } from '@/components/table-parts';
@@ -30,17 +30,25 @@ function RemoveEvidence({ item }: { item: EvidenceItem }) {
   );
 }
 
+/** The title opens what the Evidence is: its Document, or its upload in the viewer. */
+function opens(item: EvidenceItem) {
+  if (item.document) return `/documents/${item.document.id}`;
+  if (item.upload) return `/files/${item.upload.id}`;
+  return null;
+}
+
 function EvidenceTitle({ item }: { item: EvidenceItem }) {
+  const to = opens(item);
   return (
     <div className="flex flex-col items-start gap-0.5">
-      {item.document ? (
-        <Link to={`/documents/${item.document.id}`} className="font-medium hover:underline">
+      {to ? (
+        <Link to={to} className="font-medium hover:underline">
           {item.title}
         </Link>
       ) : (
         <span className="font-medium">{item.title}</span>
       )}
-      {item.upload && <DownloadButton file={item.upload} />}
+      {item.upload && <FileLink file={item.upload} />}
       {item.location && (
         <span className="text-xs text-muted-foreground">{item.location}</span>
       )}

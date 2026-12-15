@@ -16,6 +16,12 @@ import {
 } from './routes/accept-invite';
 import { AssetDetail, assetDetailAction, assetDetailLoader } from './routes/asset-detail';
 import { AssetNew, assetNewAction } from './routes/asset-new';
+import {
+  RepositoryChecks,
+  RepositoryDependencies,
+  RepositoryVulnerabilities,
+} from './routes/asset-repository';
+import { AssetChecks, AssetPorts, AssetSoftware } from './routes/asset-server';
 import { Assets, assetsAction, assetsLoader } from './routes/assets';
 import { AuditFile, auditFileLoader } from './routes/audit-file';
 import { AuditTrail, auditTrailLoader } from './routes/audit-trail';
@@ -28,6 +34,8 @@ import {
 import { DocumentNew, documentNewAction } from './routes/document-new';
 import { Documents, documentsLoader } from './routes/documents';
 import { Evidence, evidenceAction, evidenceLoader } from './routes/evidence';
+import { FileView, fileViewLoader } from './routes/file-view';
+import { GitHubConnect, githubAuthorizedLoader, githubSetupLoader } from './routes/github';
 import { IncidentDetail, incidentDetailAction, incidentDetailLoader } from './routes/incident-detail';
 import { IncidentNew, incidentNewAction, incidentNewLoader } from './routes/incident-new';
 import { Incidents, incidentsLoader } from './routes/incidents';
@@ -126,6 +134,24 @@ const routes: RouteObject[] = [
             loader: assetDetailLoader,
             action: assetDetailAction,
             element: <AssetDetail />,
+            // The server scan's and the repository scan's tabs. A form inside a tab posts to it,
+            // so each shares the action.
+            children: [
+              { index: true, action: assetDetailAction, element: <AssetChecks /> },
+              { path: 'software', action: assetDetailAction, element: <AssetSoftware /> },
+              { path: 'ports', action: assetDetailAction, element: <AssetPorts /> },
+              { path: 'repository', action: assetDetailAction, element: <RepositoryChecks /> },
+              {
+                path: 'repository/vulnerabilities',
+                action: assetDetailAction,
+                element: <RepositoryVulnerabilities />,
+              },
+              {
+                path: 'repository/dependencies',
+                action: assetDetailAction,
+                element: <RepositoryDependencies />,
+              },
+            ],
           },
           {
             path: 'suppliers',
@@ -186,6 +212,7 @@ const routes: RouteObject[] = [
             action: documentDetailAction,
             element: <DocumentDetail />,
           },
+          { path: 'files/:id', loader: fileViewLoader, element: <FileView /> },
           { path: 'audit-file', loader: auditFileLoader, element: <AuditFile /> },
           {
             path: 'audit-trail',
@@ -195,6 +222,19 @@ const routes: RouteObject[] = [
             element: <AuditTrail />,
           },
           { path: 'members', loader: membersLoader, action: membersAction, element: <Members /> },
+          // Where GitHub sends an Administrator back while connecting. Each runs once.
+          {
+            path: 'github/setup',
+            loader: githubSetupLoader,
+            shouldRevalidate: () => false,
+            element: <GitHubConnect />,
+          },
+          {
+            path: 'github/authorized',
+            loader: githubAuthorizedLoader,
+            shouldRevalidate: () => false,
+            element: <GitHubConnect />,
+          },
           { path: '*', element: <NotFound /> },
         ],
       },

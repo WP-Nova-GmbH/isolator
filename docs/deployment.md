@@ -14,7 +14,7 @@ browser ── HTTPS ──> Caddy ──> isolator container ──> your Postg
 - A Linux server with Docker and Docker Compose. 1 vCPU and 2 GB of RAM are plenty, because Isolator uses about 200 MB. Virus scanning needs more, see [below](#virus-scanning).
 - Postgres 17 that the server can reach.
 - A domain pointing at the server, with ports 80 and 443 open.
-- A [Clerk](https://clerk.com) application with a production instance on a domain whose DNS you control. The server must reach `api.clerk.com`, and nobody can sign in while Clerk is down.
+- A [Clerk](https://clerk.com) application with a production instance on a domain whose DNS you control, with sign-in by email verification code turned on. The server must reach `api.clerk.com`, and nobody can sign in while Clerk is down.
 - Access to the image. WP Nova publishes it to `wp-containerz.cr.de-fra.ionos.com/isolator`, which needs a token with pull access. Without one, [build your own](#build-your-own-image).
 
 ## 1. Prepare Postgres
@@ -75,7 +75,7 @@ isolator.example.com {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "same-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://clerk.isolator.example.com https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://clerk.isolator.example.com https://*.protect.clerk.com:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; frame-src https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://clerk.isolator.example.com https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://clerk.isolator.example.com https://*.protect.clerk.com:*; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.clerk.com; frame-src blob: https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:"
 	}
 }
 ```
@@ -159,6 +159,10 @@ docker compose logs isolator
 
 The site is down for a few seconds. To go back, restore the backup and set the old version again. The old version can't run on a database that newer migrations changed.
 
+### Viewing files in the browser
+
+Isolator shows uploaded PDFs and images in the page, so nobody has to download Evidence to read it. The browser only allows this if the `Content-Security-Policy` in your `Caddyfile` has `blob:` in `img-src` and `frame-src`, as above. Without it, files still download, but the viewer stays empty.
+
 ### Moving to Clerk
 
 The first version on Clerk deletes passwords and sessions from the database for good. Before upgrading:
@@ -167,7 +171,7 @@ The first version on Clerk deletes passwords and sessions from the database for 
 2. Add `APP_URL`, `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` to `isolator.env`, and remove `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET`.
 3. Change the `Content-Security-Policy` in your `Caddyfile` to the one above.
 
-After the upgrade everyone signs in again through Clerk, creating an account with the email they used before. Once Clerk has verified that address they're back in their Organizations, and the Operator stays the Operator. Someone who uses a different address starts as a new person with no Organization.
+When the new version starts, it opens a Clerk account for the Operator and every Member, under the address Isolator has for them, without a password. They sign in with that address and a code Clerk emails there, and are back in their Organizations, without signing up again or a new invitation. The Operator stays the Operator. Someone who signs in with a different address starts as a new person with no Organization.
 
 ## Backups
 
@@ -264,6 +268,38 @@ If `verify-full` fails with `unable to verify the first certificate`, give Isola
 
 The host name in `DATABASE_URL` must match the database's certificate.
 
+### Server scans
+
+Servers send their scans to `APP_URL` themselves ([ADR 0008](adr/0008-servers-send-their-own-scans.md)), so every server you scan must reach that address over HTTPS. Isolator needs no access to the servers. If your proxy limits who can reach Isolator, let the servers reach `/api/server-scan/` too. Set it up on a server asset's page under **Server scan**.
+
+The agent, isowatch, comes from npm (`@wp-nova/isowatch`), so a server needs to reach the npm registry once, to install it. Each agent checks in once a minute.
+
+### Repository scans
+
+Isolator reads a software asset's GitHub repository through a GitHub App ([ADR 0009](adr/0009-repositories-are-read-through-a-github-app.md)). WP Nova's own deployment uses the Isolator App, whose key never leaves it. To offer repository scans on your own install, register an App of your own once:
+
+1. On GitHub, under your organization's **Settings → Developer settings → GitHub Apps**, choose **New GitHub App**.
+2. Fill it in:
+   - **Homepage URL**: your `APP_URL`.
+   - **Callback URL**: `APP_URL/github/authorized`, such as `https://isms.example.com/github/authorized`. Leave **Request user authorization (OAuth) during installation** off.
+   - **Setup URL**: `APP_URL/github/setup`, with **Redirect on update** on.
+   - **Webhook**: turn **Active** off.
+   - **Repository permissions**: **Contents**, **Dependabot alerts** and **Metadata**, each **Read-only**. Nothing else.
+   - **Where can this GitHub App be installed?**: **Only on this account** if your Organizations' code is all in this GitHub organization, otherwise **Any account**.
+3. Create it, then on its page note the **Client ID**, choose **Generate a new client secret**, and under **Private keys** choose **Generate a private key**, which downloads a `.pem` file.
+4. Add these to `isolator.env` and run `docker compose up -d isolator`:
+
+```sh
+GITHUB_APP_CLIENT_ID=Iv23...
+GITHUB_APP_CLIENT_SECRET=...
+# The .pem file on one line: awk 'NF {printf "%s\\n", $0}' isolator.private-key.pem
+GITHUB_APP_PRIVATE_KEY=-----BEGIN RSA PRIVATE KEY-----\nMIIE...\n-----END RSA PRIVATE KEY-----\n
+```
+
+Isolator then needs to reach `api.github.com` over HTTPS. An Administrator connects your GitHub organization under **Members and settings → GitHub**, signing in on GitHub as someone who administers every repository the App may read, such as an organization owner, and an Editor links each software asset to its repository on the asset's page. Isolator scans each linked repository once a day. Turn on **Dependabot alerts** in each repository's settings under **Code security**, or its vulnerability checks can't run.
+
+Keep the private key as safe as `CLERK_SECRET_KEY`: it can read every repository the App is installed on. To replace it, generate a new key on the App's page, set it, restart, and delete the old key there.
+
 ## Using another proxy
 
 Remove the `caddy` service, publish `127.0.0.1:3000:3000` on `isolator`, and point your proxy there. The proxy must:
@@ -286,6 +322,23 @@ npm run create-docker-image -- --push
 
 The second command builds amd64 and arm64, and publishes them as that version and `latest`. Publishing doesn't change any server: [upgrade](#upgrading) each one yourself. Publishing the same version again replaces it.
 
+### Publishing isowatch
+
+isowatch, the agent servers send their scans with, is published to npm as `@wp-nova/isowatch` and has a version of its own. When `packages/isowatch` or the scan script changed:
+
+1. Raise the version in `packages/isowatch/package.json`, and commit.
+2. Publish it, from a machine with npm and an npm account that may publish to the `@wp-nova` organization. The script logs you in if needed, runs the agent's tests, builds it fresh and lists what goes into the package, then publishes it and tags the commit `isowatch-<version>`:
+
+   ```sh
+   npm run publish-isowatch -- --dry-run   # everything but publishing
+   npm run publish-isowatch
+   git push origin isowatch-<version>
+   ```
+
+3. Then build and publish the Isolator image. Its set-up dialog installs exactly the isowatch version in its commit, so publish isowatch first, or the command it shows will fail.
+
+npm never takes the same version twice, even after unpublishing it. Servers keep the isowatch they installed until someone runs the install command again.
+
 ### Build your own image
 
 Without registry access, build on the server from the repository and use that image in `compose.yaml`:
@@ -306,10 +359,15 @@ Leave `DOCKER_REGISTRY` unset and the image is called `isolator:<version>`. `--a
 | Logs say `ERR_TLS_CERT_ALTNAME_INVALID` | The host name in `DATABASE_URL` doesn't match the database's certificate. |
 | Signing in works, then every page says it didn't load | `APP_URL` doesn't match the address in the browser exactly. |
 | The sign-in page shows no form | The `Content-Security-Policy` doesn't allow your Clerk host, or something else blocks Clerk. The browser console says which. |
+| A PDF or image shows an empty box, but downloads fine | The `Content-Security-Policy` lacks `blob:` in `img-src` or `frame-src`. See [Viewing files in the browser](#viewing-files-in-the-browser). |
 | The first page after a break takes several seconds, later ones are quick | `CLERK_JWT_KEY` isn't set, and the connection from the server to Clerk is slow. Set it. |
 | Someone signs in and has no Organization | They used a different address from the one they were invited with. |
+| Logs say `Couldn't open a Clerk account for user …` | Clerk refused it, and the rest of the message says why, often that sign-in by email code is off. Fix that and restart: each start tries again. |
 | Every upload fails with `The virus scanner isn't reachable` | `CLAMAV_HOST` is set, but ClamAV isn't running or is still starting. |
 | A file says `This file is stored in S3, but this install has no S3 settings` | `S3_BUCKET` was removed. Set it again. |
+| Container keeps restarting, logs say `Set GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_PRIVATE_KEY together` | One of the three is missing. Set all of them, or none to turn repository scans off. |
+| Logs say `GITHUB_APP_PRIVATE_KEY isn't a private key` | The key lost its line breaks. Write each one as `\n`, as above. |
+| Connecting GitHub ends with `redirect_uri is not associated with this application` | The App's **Callback URL** isn't `APP_URL/github/authorized`. |
 | Lost the setup token | `docker compose logs isolator` shows it. Restarting prints a new one. |
 | Claim doesn't appear | The install is already claimed. The Operator signs in as usual. |
 

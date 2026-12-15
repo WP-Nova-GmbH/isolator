@@ -193,6 +193,18 @@ describe('Evidence', () => {
     await expect(files.removeUnlinked(org.id, stored.id)).rejects.toThrow('in use');
   });
 
+  it('tells the file viewer which control an upload is Evidence for', async () => {
+    const org = await organization();
+    const stored = await files.store(org.owner, upload);
+    await proof.add(org.owner, 'A.5.15', { ...item, location: null, storedFileId: stored.id });
+    expect((await files.details(org.id, stored.id)).belongsTo).toEqual({
+      kind: 'evidence',
+      title: 'Access review',
+      ref: 'A.5.15',
+      entryTitle: 'Access control',
+    });
+  });
+
   it('can link a Document, which then shows it is used', async () => {
     const org = await organization();
     const { id } = await docs.create(org.owner, {

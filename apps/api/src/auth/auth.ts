@@ -1,8 +1,9 @@
 import { createClerkClient, verifyToken } from '@clerk/backend';
+import { isClerkAPIResponseError } from '@clerk/backend/errors';
 import { ForbiddenException } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, exists, isNull, or } from 'drizzle-orm';
 import type { Database } from '../db/client';
-import { sessions, users } from '../db/schema';
+import { members, sessions, users } from '../db/schema';
 
 export interface AuthSession {
   id: string;
@@ -20,6 +21,11 @@ export interface Person {
 export interface Auth {
   session(authorization: string | undefined): Promise<AuthSession | null>;
   person(clerkUserId: string): Promise<Person>;
+  /**
+   * Opens a Clerk account under an address Isolator already has, with no password, so its owner
+   * signs in with a code Clerk emails there. Null if Clerk already has an account with it.
+   */
+  openAccount(person: { name: string; email: string }): Promise<string | null>;
 }
 
 /** Keys come from the environment. CLERK_JWT_KEY is optional and saves fetching Clerk's keys. */
@@ -60,7 +66,69 @@ export function createAuth(env: NodeJS.ProcessEnv = process.env): Auth {
           email?.verification?.status === 'verified' ? email.emailAddress.toLowerCase() : null,
       };
     },
+
+    async openAccount({ name, email }) {
+      // Someone first signed in without a name is named by their address, which isn't a name.
+      const [firstName, ...rest] = name === email ? [] : name.trim().split(/\s+/);
+      try {
+        const user = await clerk.users.createUser({
+          emailAddress: [email],
+          firstName,
+          lastName: rest.join(' ') || undefined,
+          skipPasswordRequirement: true,
+        });
+        return user.id;
+      } catch (error) {
+        const taken =
+          isClerkAPIResponseError(error) &&
+          error.errors.some(({ code }) => code === 'form_identifier_exists');
+        if (taken) return null;
+        throw error;
+      }
+    },
   };
+}
+
+/**
+ * Gives a Clerk account to everyone Isolator had before Clerk who can still open something: the
+ * Operator and Members. They then sign in with the address Isolator has, instead of signing up
+ * again. Someone whose address Clerk already has is linked at their next sign-in.
+ */
+export async function openClerkAccounts(auth: Auth, db: Database) {
+  const waiting = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(
+      and(
+        isNull(users.clerkUserId),
+        or(
+          users.isOperator,
+          exists(
+            db
+              .select()
+              .from(members)
+              .where(and(eq(members.userId, users.id), isNull(members.removedAt))),
+          ),
+        ),
+      ),
+    );
+
+  let opened = 0;
+  const failed: { userId: string; error: unknown }[] = [];
+  for (const person of waiting) {
+    try {
+      const clerkUserId = await auth.openAccount({ name: person.name, email: person.email });
+      if (!clerkUserId) continue;
+      await db
+        .update(users)
+        .set({ clerkUserId })
+        .where(and(eq(users.id, person.id), isNull(users.clerkUserId)));
+      opened++;
+    } catch (error) {
+      failed.push({ userId: person.id, error });
+    }
+  }
+  return { opened, failed };
 }
 
 /**

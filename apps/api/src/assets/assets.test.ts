@@ -56,6 +56,7 @@ function input(ownerId: string, overrides: Partial<AssetInput> = {}): AssetInput
     ownerId,
     technicalOwnerId: null,
     location: '',
+    address: '',
     validation: 'unvalidated',
     source: '',
     notes: '',

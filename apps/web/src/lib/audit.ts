@@ -158,6 +158,9 @@ function describeAssetChange(before: Value, after: Value) {
     changes.push(ownerChange('Technical owner', after.technicalOwnerName));
   }
   if (changed('location')) changes.push('Locations changed');
+  if (changed('address')) {
+    changes.push(after.address ? `Address changed to ${String(after.address)}` : 'Address removed');
+  }
   // Only in events from before an asset could have several Suppliers.
   if (changed('supplierRef')) {
     changes.push(after.supplierRef ? `Supplier changed to ${String(after.supplierRef)}` : 'Supplier removed');
@@ -340,6 +343,18 @@ export function describeEvent({ action, recordLabel, before, after }: AuditEvent
       return describeReturn('Asset reinstated', after);
     case 'asset.deleted':
       return 'Asset deleted';
+    case 'asset.scan_set_up':
+      return 'Server scan set up';
+    case 'asset.scan_token_renewed':
+      return 'New scan token made: the old one stopped working';
+    case 'asset.scan_stopped':
+      return 'Server scan stopped';
+    case 'asset.repository_linked':
+      return before
+        ? `Repository changed from ${String(before.repository)} to ${String(after!.repository)}`
+        : `Repository linked: ${String(after!.repository)}`;
+    case 'asset.repository_unlinked':
+      return `Repository unlinked: ${String(before!.repository)}`;
     case 'file.refused':
       return `Upload refused by the virus scanner: ${String(after!.signature)}`;
     case 'incident.reported':
@@ -404,6 +419,10 @@ export function describeEvent({ action, recordLabel, before, after }: AuditEvent
       return `Role changed from ${roleLabels[before!.role as Role]} to ${roleLabels[after!.role as Role]}`;
     case 'organization.renamed':
       return `Organization renamed from “${String(before!.name)}” to “${recordLabel}”`;
+    case 'organization.github_connected':
+      return `GitHub account connected: ${String(after!.githubAccount)}`;
+    case 'organization.github_disconnected':
+      return `GitHub account disconnected: ${String(before!.githubAccount)}`;
     case 'task.added':
       if (after!.proposed) return 'Task proposed';
       return `Task added for ${String(after!.ownerName)}, due ${String(after!.dueOn)}`;

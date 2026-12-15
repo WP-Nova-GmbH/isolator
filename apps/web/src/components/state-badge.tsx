@@ -31,6 +31,17 @@ const tones = {
   incident: { Investigating: 'warning', Closed: 'neutral' },
   nonconformity: { Open: 'danger', Closed: 'neutral' },
   assessment: { 'In progress': 'info', Planned: 'neutral', Completed: 'success' },
+  finding: { Failed: 'danger', 'Couldn’t run': 'neutral', Passed: 'success' },
+  package: { 'Security update waiting': 'danger' },
+  scan: {
+    'Checks fail': 'danger',
+    'Scan overdue': 'warning',
+    'Waiting for first scan': 'info',
+    'Scans stopped': 'neutral',
+    'Checks couldn’t run': 'warning',
+    'All pass': 'success',
+  },
+  vulnerability: { Critical: 'danger', High: 'danger', Medium: 'warning', Low: 'neutral' },
 } as const;
 
 type Kind = keyof typeof tones;
