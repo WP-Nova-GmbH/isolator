@@ -703,7 +703,8 @@ export const findings = pgTable(
     status: findingStatus('status').notNull(),
     // What the check found, such as "PermitRootLogin is yes".
     detail: text('detail').notNull().default(''),
-    // When it started failing. Null while it passes or can't run.
+    // When it started failing. Null once it passes. A run that couldn't check keeps it, since the
+    // problem isn't known to be fixed, and the next failure counts on from it.
     failingSince: timestamp('failing_since', { withTimezone: true }),
     // When its status last changed.
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),

@@ -306,6 +306,23 @@ describe('the GitHub App', () => {
     answerFetch(github(true));
     expect(await app.installationOf('code', 7)).toMatchObject({ administersEveryRepository: true });
   });
+
+  it('counts GitHub being out of reach as an outage, not as an answer', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const app = new GitHubApp({
+      clientId: 'Iv23.isolator',
+      clientSecret: 'secret',
+      privateKey: privateKey.export({ type: 'pkcs1', format: 'pem' }).toString(),
+    });
+    vi.stubGlobal('fetch', () =>
+      Promise.reject(new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') })),
+    );
+    const error = await app.repository(7, 1).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GitHubError);
+    expect((error as GitHubError).status).toBe(0);
+    expect((error as GitHubError).transient).toBe(true);
+    expect((error as GitHubError).message).toContain('ECONNREFUSED');
+  });
 });
 
 /** GitHub as the tests need it: who can reach which installation, and what each repo holds. */
@@ -594,6 +611,42 @@ describe('scanning a repository', () => {
     const after = await service.forAsset(org.id, org.assetId);
     expect(after.checks.every((check) => check.status === 'not_run')).toBe(true);
     expect(after.lastScan?.error).toContain('can’t read');
+  });
+
+  it('keeps the date a check started failing through scans where it couldn’t run', async () => {
+    const org = await linked();
+    await service.scan(org.link, org.at);
+    const repos = github.repos.get(org.installationId)!;
+    github.repos.set(org.installationId, []);
+    await service.scan(org.link, new Date(org.at.getTime() + DAY));
+    github.repos.set(org.installationId, repos);
+    await service.scan(org.link, new Date(org.at.getTime() + 2 * DAY));
+
+    const { checks } = await service.forAsset(org.id, org.assetId);
+    expect(checks.find((check) => check.checkId === 'repo-critical-vulnerabilities')).toMatchObject(
+      { status: 'failed', failingSince: org.at },
+    );
+  });
+
+  it('tries again later when GitHub is down or busy, and keeps the last scan meanwhile', async () => {
+    const org = await linked();
+    await service.scan(org.link, org.at);
+    const later = new Date(org.at.getTime() + DAY);
+    for (const outage of [
+      new GitHubError(0, 'GitHub couldn’t be reached: ECONNREFUSED'),
+      new GitHubError(503, 'Service Unavailable'),
+      new GitHubError(429, 'Too Many Requests'),
+      new GitHubError(403, 'API rate limit exceeded for installation.'),
+    ]) {
+      expect(outage.transient).toBe(true);
+      github.alerts.set(org.shop.fullName, outage);
+      await expect(service.scan(org.link, later)).rejects.toBe(outage);
+    }
+    expect(new GitHubError(404, 'Not Found').transient).toBe(false);
+
+    const { checks, scanCount } = await service.forAsset(org.id, org.assetId);
+    expect(scanCount).toBe(1);
+    expect(checks.filter((check) => check.status === 'failed')).toHaveLength(2);
   });
 
   it('only links a software asset, through its own Organization’s GitHub account', async () => {

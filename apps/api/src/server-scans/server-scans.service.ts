@@ -52,7 +52,8 @@ const serverScansOf = (organizationId: string, assetId: string) =>
 
 /**
  * Keeps one Finding per asset and check up to date with a new scan's results. A check that keeps
- * failing keeps the date it started failing. Call it in the transaction that records the scan.
+ * failing keeps the date it started failing, even when it couldn't run in between. Call it in
+ * the transaction that records the scan.
  */
 export async function saveFindings(
   tx: Pick<Database, 'select' | 'insert'>,
@@ -76,12 +77,13 @@ export async function saveFindings(
     const values = {
       status: result.status,
       detail: result.detail,
+      // A check that couldn't run doesn't show the problem is fixed, so it keeps the date.
       failingSince:
-        result.status === 'failed'
-          ? before?.status === 'failed'
-            ? before.failingSince
-            : at
-          : null,
+        result.status === 'passed'
+          ? null
+          : result.status === 'failed'
+            ? (before?.failingSince ?? at)
+            : (before?.failingSince ?? null),
       changedAt: changed ? at : before.changedAt,
       scanId,
     };

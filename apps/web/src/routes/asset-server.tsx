@@ -246,6 +246,10 @@ function ScanBadge({ asset }: { asset: AssetDetail }) {
 
 const finding = columnHelper<Finding>();
 
+/** A check that couldn't run keeps the date it started failing, but isn't failing now. */
+const failingSince = (check: Finding) =>
+  check.status === 'failed' ? check.failingSince?.slice(0, 10) : undefined;
+
 /** Every check's latest result, what fails first. A server's or a repository's. */
 export function ChecksTable({ checks, prefix = 'checks-' }: { checks: Finding[]; prefix?: string }) {
   return (
@@ -282,7 +286,7 @@ const findingColumns = finding.columns([
     header: 'Severity',
     sortFn: sortByOrder(Object.keys(severityLabels), (check) => check.severity),
   }),
-  finding.accessor((check) => check.failingSince?.slice(0, 10), {
+  finding.accessor(failingSince, {
     id: 'since',
     header: 'Failing since',
     meta: { className: dataCell },

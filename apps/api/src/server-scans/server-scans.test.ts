@@ -16,6 +16,7 @@ import { members, organizations, scans, users } from '../db/schema';
 import type { CurrentMember } from '../members/current-member';
 import { testDatabaseUrl } from '../test/database';
 import { CHECKS, runChecks } from './checks';
+import { supportEnds } from './os-lifecycle';
 import { compareVersions, parseReport } from './report';
 import { SERVER_SCAN_SCRIPT } from './script';
 import { ServerScansService } from './server-scans.service';
@@ -56,6 +57,21 @@ describe('the scan script', () => {
     });
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('give only the address');
+  });
+});
+
+describe('release support', () => {
+  it('knows old releases, so a server running one fails the check instead of it not running', () => {
+    const ends = (id: string, versionId: string, name = id) =>
+      supportEnds({ id, idLike: [], versionId, name });
+    expect(ends('ubuntu', '14.04')).toBe('2019-04-30');
+    expect(ends('ubuntu', '23.10')).toBe('2024-07-31');
+    expect(ends('debian', '8')).toBe('2020-06-30');
+    expect(ends('rhel', '6.10')).toBe('2020-11-30');
+    expect(ends('centos', '6.10', 'CentOS Linux')).toBe('2020-11-30');
+    expect(ends('amzn', '2018.03', 'Amazon Linux AMI')).toBe('2023-12-31');
+    expect(ends('amzn', '2023', 'Amazon Linux')).toBe('2029-06-30');
+    expect(ends('ubuntu', '99.04')).toBeNull();
   });
 });
 

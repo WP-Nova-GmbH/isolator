@@ -92,7 +92,7 @@ The first scan we built, for Linux servers with dpkg or rpm ([ADR 0008](adr/0008
 - **Read-only access**: the script only reads, the agent's service sees the file system read-only, and Isolator holds no credential for the server. It needs root for the SSH server's settings and the firewall; without root those checks couldn't run.
 - **Background jobs**: none needed. The agent asks Isolator whether a scan is due, so Isolator schedules nothing itself for servers.
 - **Couldn't run** is its own result, for example when the package lists were last downloaded weeks ago, or the operating system isn't in `os-lifecycle.ts`.
-- **Identity**: one Finding per asset and check, with the date it started failing. Each scan keeps every check's result.
+- **Identity**: one Finding per asset and check, with the date it started failing. A scan where the check couldn't run keeps that date, since the problem isn't known to be fixed. Each scan keeps every check's result.
 - **The script never needs updating for a new check**: it sends raw command output, and `report.ts` reads it. The agent's build copies the script from `apps/api/src/server-scans/script.ts`, so both collect the same way.
 - **Release support dates** in `os-lifecycle.ts` are kept by hand. Add each new release of Ubuntu, Debian, Red Hat Enterprise Linux and Amazon Linux when it comes out.
 

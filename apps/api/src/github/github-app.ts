@@ -34,13 +34,36 @@ export function gitHubAppConfig(env: Env): GitHubAppConfig | null {
   return values as GitHubAppConfig;
 }
 
-/** GitHub refused a request, with GitHub's own reason. */
+/** GitHub refused a request, with GitHub's own reason. Status 0: GitHub couldn't be reached. */
 export class GitHubError extends Error {
   constructor(
     readonly status: number,
     message: string,
   ) {
     super(message);
+  }
+
+  /**
+   * GitHub couldn't be reached, failed, or asked Isolator to slow down: worth trying again later,
+   * and no answer about the repository.
+   */
+  get transient() {
+    return (
+      this.status === 0 ||
+      this.status === 429 ||
+      this.status >= 500 ||
+      (this.status === 403 && /rate limit/i.test(this.message))
+    );
+  }
+}
+
+/** fetch, with a network failure as a GitHubError, so callers handle both the same way. */
+async function reach(url: string, init?: RequestInit) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    const reason = (error as { cause?: { message?: string } }).cause?.message ?? String(error);
+    throw new GitHubError(0, `GitHub couldn’t be reached: ${reason}`);
   }
 }
 
@@ -168,7 +191,7 @@ export class GitHubApp implements GitHub {
   }
 
   private async request(url: string, token: string, init: RequestInit = {}) {
-    const response = await fetch(url.startsWith('http') ? url : `${API}${url}`, {
+    const response = await reach(url.startsWith('http') ? url : `${API}${url}`, {
       ...init,
       headers: {
         accept: 'application/vnd.github+json',
@@ -273,7 +296,7 @@ export class GitHubApp implements GitHub {
 
   /** Exchanges the code GitHub sent back for the person's token. */
   private async userToken(code: string) {
-    const exchange = await fetch(`${WEB}/login/oauth/access_token`, {
+    const exchange = await reach(`${WEB}/login/oauth/access_token`, {
       method: 'POST',
       headers: {
         accept: 'application/json',
@@ -359,7 +382,7 @@ export class GitHubApp implements GitHub {
       const location = response.headers.get('location');
       if (response.status >= 300 && location) {
         // A temporary download link, which needs no token.
-        const download = await fetch(location);
+        const download = await reach(location);
         if (!download.ok) throw await refusal(download);
         return download.json();
       }

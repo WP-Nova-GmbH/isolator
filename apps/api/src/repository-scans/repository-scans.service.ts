@@ -500,7 +500,9 @@ export class RepositoryScansService {
         pushedAt: repository.pushedAt,
       };
     } catch (error) {
-      if (!(error instanceof GitHubError)) throw error;
+      // GitHub down or busy says nothing about the repository: the scanner tries again later,
+      // and the last scan's Findings stand meanwhile.
+      if (!(error instanceof GitHubError) || error.transient) throw error;
       facts.error =
         error.status === 404
           ? `Isolator can’t read ${link.fullName} any more. On GitHub, give the Isolator app access to it again, or link another repository.`
@@ -527,7 +529,7 @@ export class RepositoryScansService {
           facts.alerts = sortAlerts(alerts.map(toAlert));
         })
         .catch((error: unknown) => {
-          if (!(error instanceof GitHubError)) throw error;
+          if (!(error instanceof GitHubError) || error.transient) throw error;
           if (error.status === 403 && /disabled/i.test(error.message)) facts.alertsOff = true;
           else facts.alertsError = `GitHub didn’t list the Dependabot alerts: ${error.message}`;
         }),
