@@ -3,7 +3,8 @@ import type { RiskBand } from '@/components/risk-score';
 import type { AssetType } from '@/lib/assets';
 import type { Role } from '@/lib/members';
 import type { RiskTreatment } from '@/lib/risks';
-import type { SupplierCriticality } from '@/lib/suppliers';
+import type { ImplementationStatus } from '@/lib/soa';
+import type { SupplierCriticality, SupplierReviewOutcome } from '@/lib/suppliers';
 
 // A draft is written from three sources: the Organization's records, the Member's answers to a
 // few questions, and a template in Isolator's own words. See spec/SPEC-document-drafts.md.
@@ -42,11 +43,13 @@ export interface DraftSupplier {
   criticality: SupplierCriticality | null;
   handlesPersonalData: boolean | null;
   ownerId: string | null;
+  nextReviewOn: string;
 }
 
 export interface DraftSoaEntry {
   ref: string;
   applicable: boolean;
+  status: ImplementationStatus;
   ownerId: string | null;
 }
 
@@ -55,6 +58,11 @@ export interface DraftNonconformity {
   title: string;
   ownerId: string;
   open: boolean;
+  /** Where it was found, as entered, such as "Internal audit 2026". */
+  foundIn: string;
+  foundOn: string;
+  /** The day it was closed (yyyy-mm-dd), or null while open. */
+  closedOn: string | null;
 }
 
 export interface DraftIncident {
@@ -62,6 +70,57 @@ export interface DraftIncident {
   title: string;
   ownerId: string;
   open: boolean;
+  occurredOn: string;
+  /** The day it was closed (yyyy-mm-dd), or null while open. */
+  closedOn: string | null;
+}
+
+/**
+ * Open from the day someone commits to it until it is done or cancelled. An open Task is overdue
+ * once its due date has passed; a draft decides that against its own today.
+ */
+export type DraftTaskState = 'proposed' | 'open' | 'done' | 'cancelled';
+
+export interface DraftTask {
+  title: string;
+  /** Null while a proposed Task has nobody agreed for it, and the same for its due date. */
+  ownerId: string | null;
+  dueOn: string | null;
+  state: DraftTaskState;
+  /** The day it was done (yyyy-mm-dd). */
+  doneOn: string | null;
+  belongsTo: { kind: 'risk' | 'soa' | 'supplier' | 'incident' | 'nonconformity'; ref: string } | null;
+}
+
+export interface DraftEvidence {
+  /** The control it is evidence for. */
+  ref: string;
+  title: string;
+  expiresOn: string | null;
+}
+
+export interface DraftSupplierReview {
+  supplierRef: string;
+  supplier: string;
+  reviewedOn: string;
+  outcome: SupplierReviewOutcome;
+}
+
+/** A server or repository whose scans are still running, and how many of its checks fail. */
+export interface DraftScan {
+  asset: string;
+  source: 'server' | 'repository';
+  failing: number;
+}
+
+export interface DraftRiskAssessment {
+  title: string;
+  /** The day it was completed, or the day it started while it is in progress. */
+  date: string;
+  completed: boolean;
+  risks: number;
+  /** Risks above the acceptance threshold when it was completed, or today while in progress. */
+  aboveThreshold: number;
 }
 
 /** An open risk. */
@@ -102,6 +161,8 @@ export interface DraftDocument {
   /** The version in force, and the day it was confirmed (yyyy-mm-dd). Null while none is. */
   versionInForce: number | null;
   confirmedOn: string | null;
+  /** The date the latest version itself carries. Null when nobody entered one. */
+  datedOn: string | null;
 }
 
 /**
@@ -123,7 +184,16 @@ export interface DraftRecords {
   incidents: readonly DraftIncident[];
   /** When the next Risk assessment is due. Null before the first one. */
   nextRiskAssessment: string | null;
+  /** Oldest first. */
+  riskAssessments: readonly DraftRiskAssessment[];
   documents: readonly DraftDocument[];
+  /** Every Task, of any state, by due date. */
+  tasks: readonly DraftTask[];
+  evidence: readonly DraftEvidence[];
+  /** Of active Suppliers, oldest first. */
+  supplierReviews: readonly DraftSupplierReview[];
+  /** Come with the assets. */
+  scans: readonly DraftScan[];
 }
 
 /** The records a template asks to be loaded. Members and the Organization name always are. */
@@ -136,7 +206,11 @@ export type RecordSource =
   | 'riskAssessments'
   | 'nonconformities'
   | 'incidents'
-  | 'documents';
+  | 'documents'
+  | 'tasks'
+  | 'evidence'
+  /** With the Suppliers they belong to: one request for the list, then one per active Supplier. */
+  | 'supplierReviews';
 
 /** A table row: a value per column id. A Member column holds the Member's id. */
 export type Row = Readonly<Record<string, string>>;

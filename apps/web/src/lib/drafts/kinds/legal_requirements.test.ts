@@ -37,7 +37,7 @@ describe('the legal requirements draft', () => {
   });
 
   it('states whether A.5.31 applies, as the SoA says', () => {
-    expect(draft(legalRequirements, 'en', answers, { soa: [{ ref: 'A.5.31', applicable: false, ownerId: null }] })).toContain(
+    expect(draft(legalRequirements, 'en', answers, { soa: [{ ref: 'A.5.31', applicable: false, status: 'not_started', ownerId: null }] })).toContain(
       'marks control A.5.31 as not applicable',
     );
     expect(draft(legalRequirements, 'en', answers, { soa: [] })).toContain(

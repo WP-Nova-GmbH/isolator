@@ -7,18 +7,22 @@ import type { Member, Role } from '@/lib/members';
 import type { Nonconformity } from '@/lib/nonconformities';
 import {
   currentScore,
+  type ApiTask,
   type Risk,
   type RiskAssessmentList,
   type RiskCriteria,
 } from '@/lib/risks';
-import type { SoaEntry } from '@/lib/soa';
-import type { Supplier } from '@/lib/suppliers';
+import type { EvidenceItem, SoaEntry } from '@/lib/soa';
+import type { Supplier, SupplierDetail } from '@/lib/suppliers';
 import type {
   DraftDocument,
   DraftMember,
   DraftRecords,
   DraftRisk,
+  DraftScan,
   DraftSupplier,
+  DraftTask,
+  DraftTaskState,
 } from './types';
 
 const ASSET_TYPES: readonly AssetType[] = ['information', 'software', 'hardware', 'service', 'people', 'site'];
@@ -34,6 +38,10 @@ export interface LoadedRecords {
   nonconformities?: Nonconformity[];
   incidents?: Incident[];
   documents?: IsmsDocument[];
+  tasks?: ApiTask[];
+  evidence?: EvidenceItem[];
+  /** Every Supplier with its reviews, for the Supplier reviews. */
+  supplierDetails?: SupplierDetail[];
 }
 
 /** From the app loader, which every page already has. */
@@ -55,11 +63,62 @@ export function emptyRecords(organizationName = ''): DraftRecords {
     nonconformities: [],
     incidents: [],
     nextRiskAssessment: null,
+    riskAssessments: [],
     documents: [],
+    tasks: [],
+    evidence: [],
+    supplierReviews: [],
+    scans: [],
   };
 }
 
 const byText = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+/** Earliest first, and undated last, such as proposed Tasks nobody has agreed a date for. */
+function byDueDate(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}
+
+/** The day of a timestamp, as the rest of Isolator shows it. */
+const dayOf = (timestamp: string | null) => timestamp?.slice(0, 10) ?? null;
+
+const TASK_STATES: Record<ApiTask['state'], DraftTaskState> = {
+  Proposed: 'proposed',
+  Open: 'open',
+  // Overdue is open past the due date, which a draft decides against its own today.
+  Overdue: 'open',
+  Done: 'done',
+  Cancelled: 'cancelled',
+};
+
+function shapeTask(task: ApiTask): DraftTask {
+  return {
+    title: task.title,
+    ownerId: task.ownerId,
+    dueOn: task.dueOn,
+    state: TASK_STATES[task.state],
+    doneOn: dayOf(task.doneAt),
+    belongsTo: task.belongsTo && { kind: task.belongsTo.kind, ref: task.belongsTo.ref },
+  };
+}
+
+/** The servers and repositories whose scans still run, on assets in use. */
+function scansOf(assets: readonly Asset[]): DraftScan[] {
+  return assets
+    .filter((asset) => asset.retiredAt === null)
+    .flatMap((asset): DraftScan[] => [
+      ...(asset.server?.scanningSince
+        ? [{ asset: asset.name, source: 'server' as const, failing: asset.server.failing }]
+        : []),
+      ...(asset.repository?.linkedSince
+        ? [{ asset: asset.name, source: 'repository' as const, failing: asset.repository.failing }]
+        : []),
+    ])
+    .sort((a, b) => byText(a.asset, b.asset) || byText(a.source, b.source));
+}
 
 function shapeRisk(risk: Risk, threshold: number | null): DraftRisk {
   const score = risk.likelihood * risk.impact;
@@ -105,17 +164,18 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
       .sort((a, b) => byText(a.name, b.name)),
     suppliers: (loaded.suppliers ?? [])
       .filter((supplier) => supplier.endedAt === null)
-      .map(({ ref, name, provides, criticality, handlesPersonalData, ownerId }) => ({
+      .map(({ ref, name, provides, criticality, handlesPersonalData, ownerId, nextReviewOn }) => ({
         ref,
         name,
         provides,
         criticality,
         handlesPersonalData,
         ownerId,
+        nextReviewOn,
       }))
       .sort((a, b) => byText(a.name, b.name)),
     soa: (loaded.soa ?? [])
-      .map(({ ref, applicable, ownerId }) => ({ ref, applicable, ownerId }))
+      .map(({ ref, applicable, status, ownerId }) => ({ ref, applicable, status, ownerId }))
       .sort((a, b) => byText(a.ref, b.ref)),
     risks: (loaded.risks ?? [])
       .filter((risk) => risk.closedAt === null)
@@ -130,23 +190,66 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
         }
       : null,
     nonconformities: (loaded.nonconformities ?? [])
-      .map(({ ref, title, ownerId, closedAt }) => ({ ref, title, ownerId, open: closedAt === null }))
+      .map(({ ref, title, ownerId, foundIn, foundOn, closedAt }) => ({
+        ref,
+        title,
+        ownerId,
+        open: closedAt === null,
+        foundIn,
+        foundOn,
+        closedOn: dayOf(closedAt),
+      }))
       .sort((a, b) => byText(a.ref, b.ref)),
     incidents: (loaded.incidents ?? [])
-      .map(({ ref, title, ownerId, closedAt }) => ({ ref, title, ownerId, open: closedAt === null }))
+      .map(({ ref, title, ownerId, occurredOn, closedAt }) => ({
+        ref,
+        title,
+        ownerId,
+        open: closedAt === null,
+        occurredOn,
+        closedOn: dayOf(closedAt),
+      }))
       .sort((a, b) => byText(a.ref, b.ref)),
     nextRiskAssessment: loaded.riskAssessments?.nextDue ?? null,
+    riskAssessments: (loaded.riskAssessments?.assessments ?? [])
+      .map(({ title, date, completed, risks, aboveThreshold }) => ({
+        title,
+        date,
+        completed,
+        risks,
+        aboveThreshold,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date) || byText(a.title, b.title)),
     documents: (loaded.documents ?? [])
       .filter((document) => document.withdrawnAt === null)
-      .map(({ title, kind, ownerId, versionInForce, lastConfirmedAt }) => ({
+      .map(({ title, kind, ownerId, versionInForce, lastConfirmedAt, datedOn }) => ({
         title,
         kind,
         ownerId,
         inForce: versionInForce !== null,
         versionInForce,
-        confirmedOn: versionInForce !== null && lastConfirmedAt ? lastConfirmedAt.slice(0, 10) : null,
+        confirmedOn: versionInForce !== null ? dayOf(lastConfirmedAt) : null,
+        datedOn,
       }))
       .sort((a, b) => byText(a.title, b.title)),
+    tasks: (loaded.tasks ?? [])
+      .map(shapeTask)
+      .sort((a, b) => byDueDate(a.dueOn, b.dueOn) || byText(a.title, b.title)),
+    evidence: (loaded.evidence ?? [])
+      .map(({ ref, title, expiresOn }) => ({ ref, title, expiresOn }))
+      .sort((a, b) => byText(a.ref, b.ref) || byText(a.title, b.title)),
+    supplierReviews: (loaded.supplierDetails ?? [])
+      .filter((supplier) => supplier.endedAt === null)
+      .flatMap((supplier) =>
+        supplier.reviews.map(({ reviewedOn, outcome }) => ({
+          supplierRef: supplier.ref,
+          supplier: supplier.name,
+          reviewedOn,
+          outcome,
+        })),
+      )
+      .sort((a, b) => a.reviewedOn.localeCompare(b.reviewedOn) || byText(a.supplier, b.supplier)),
+    scans: scansOf(loaded.assets ?? []),
   };
 }
 
@@ -256,4 +359,35 @@ export function policyInForce(
   return policy
     ? { title: policy.title, version: policy.versionInForce!, confirmedOn: policy.confirmedOn }
     : undefined;
+}
+
+/** The Tasks of one record, such as a Nonconformity's corrective actions. */
+export function tasksFor(
+  records: DraftRecords,
+  kind: NonNullable<DraftTask['belongsTo']>['kind'],
+  ref: string,
+): DraftTask[] {
+  return records.tasks.filter((task) => task.belongsTo?.kind === kind && task.belongsTo.ref === ref);
+}
+
+/**
+ * The Documents of a kind, newest first, with the date each goes by: the one its latest version
+ * carries, or else the day its version in force was confirmed. Undated ones come last.
+ */
+export function documentsByDate(
+  records: DraftRecords,
+  kind: DocumentKind,
+): (DraftDocument & { date: string | null })[] {
+  return records.documents
+    .filter((document) => document.kind === kind)
+    .map((document) => ({ ...document, date: document.datedOn ?? document.confirmedOn }))
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+}
+
+/**
+ * The Nonconformities found in an audit: "where it was found" mentions one. "Audit" is the same
+ * word in English and German. A guess from free text, so it only prefills what the Member edits.
+ */
+export function auditFindingsOf(records: DraftRecords) {
+  return records.nonconformities.filter((nonconformity) => /audit/i.test(nonconformity.foundIn));
 }

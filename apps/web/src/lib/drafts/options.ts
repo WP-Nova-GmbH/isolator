@@ -1,6 +1,8 @@
 import { riskBand, type RiskBand } from '@/components/risk-score';
 import { roleDescriptions, roleLabels, type Role } from '@/lib/members';
 import { treatmentLabels, type RiskTreatment } from '@/lib/risks';
+import { statusLabels, type ImplementationStatus } from '@/lib/soa';
+import { reviewOutcomeLabels, type SupplierReviewOutcome } from '@/lib/suppliers';
 import { de } from './terms';
 import type { ChoiceOption, Wording } from './types';
 
@@ -58,4 +60,19 @@ export const ROLE_RIGHTS: Record<Role, Wording> = {
     de: 'Liest alles und gibt Bestätigungen, ändert aber keine Aufzeichnungen.',
   },
   auditor: { en: roleDescriptions.auditor, de: 'Liest alles, ändert nichts und ist für nichts verantwortlich.' },
+};
+
+/** How far a control is implemented, as the SoA says it. */
+export const IMPLEMENTATION_STATUSES: Record<ImplementationStatus, Wording> = {
+  not_started: { en: statusLabels.not_started, de: 'Nicht begonnen' },
+  planned: { en: statusLabels.planned, de: 'Geplant' },
+  partial: { en: statusLabels.partial, de: 'Teilweise umgesetzt' },
+  implemented: { en: statusLabels.implemented, de: 'Umgesetzt' },
+};
+
+/** The outcome of a Supplier review. */
+export const REVIEW_OUTCOMES: Record<SupplierReviewOutcome, Wording> = {
+  no_concerns: { en: reviewOutcomeLabels.no_concerns, de: 'Keine Bedenken' },
+  concerns: { en: reviewOutcomeLabels.concerns, de: 'Bedenken' },
+  stop_using: { en: reviewOutcomeLabels.stop_using, de: 'Nicht mehr nutzen' },
 };

@@ -1,6 +1,6 @@
 # Spec: Document drafts — V1
 
-Status: approved
+Status: implemented
 
 ## Objective
 
@@ -86,11 +86,11 @@ The performance report and the management review report on a period the Member c
 - **Counted for the period**, because their records carry dates:
   - Incidents, by `occurredOn` and when they were closed;
   - Nonconformities, by `foundOn` and when they were closed;
-  - Tasks done (`doneAt`) and Tasks overdue;
+  - Tasks done, by `doneAt`;
   - Supplier reviews, by `reviewedOn`;
-  - Risk assessments, by when they were started and completed;
-  - Evidence, by when it expired.
-- **As of the day drafted:** risks by band and above the threshold, the SoA, and scan results. The draft says so. For risks it also quotes the latest completed Risk assessment, which is a dated snapshot of the register.
+  - Risk assessments, by when they were completed. The Risk assessment list gives a completed one only its completion date, so one still in progress is named as of the day drafted, with the day it started;
+  - Evidence, by when it expired, if that is before the day drafted.
+- **As of the day drafted:** risks by band and above the threshold, overdue Tasks, overdue Supplier reviews, the SoA, and scan results. The draft says so. For risks it also quotes the latest completed Risk assessment, which is a dated snapshot of the register.
 - **One small API addition:** the Tasks list returns `doneAt`, which the database already keeps. Nothing else changes in the API's responses.
 
 ### Confirmation
@@ -128,7 +128,7 @@ Unchanged. A drafted Document is Drafted, and a confirmed one is Done.
 | 9.1 | Performance report (`performance_report`) | For the chosen period: risks by band and above the threshold; Tasks done and overdue; Incidents; Nonconformities; Supplier reviews due and overdue; expired Evidence; failing scan checks | The period; the conclusion |
 | 9.2.2 | Internal audit programme (`audit_programme`) | Members as possible auditors; the scope Document's title; dates of earlier internal audit reports; open Nonconformities | How often audits run; the planned audits (date, area, auditor); audit criteria; how objectivity is kept; who receives the results |
 | 9.2.2 | Internal audit report (`internal_audit_report`) | The scope and programme Documents' titles; Nonconformities found in internal audits. "Where it was found" is free text, so the findings are prefilled with the Nonconformities whose text mentions an audit. The Member edits that list. | Date; auditor; areas audited; criteria; findings; conclusion |
-| 9.3 | Management review (`management_review`) | The review's inputs: Nonconformities and corrective actions; the latest performance figures; the latest internal audit report; the objectives Document; the latest Risk assessment and open treatment Tasks; Incidents; Supplier reviews | Date; participants; changes in context and interested parties; feedback from interested parties. The decisions on improvements, changes and resources are not asked. They are always gaps, which the Member fills in in the text once management has decided. |
+| 9.3 | Management review (`management_review`) | The review's inputs: Nonconformities and corrective actions; the latest performance figures; the latest internal audit report; the objectives Document; the latest Risk assessment and open treatment Tasks; Incidents; Supplier reviews | Date; the period; participants; what came of the previous review's decisions; changes in context and interested parties; feedback from interested parties; how far the objectives were met. The decisions on improvements, changes and resources are not asked. They are always gaps, which the Member fills in in the text once management has decided. |
 | 10.1 | Improvement plan (`improvement_plan`) | Open Nonconformities and their Tasks | Improvement initiatives (what, owner, due date); how improvement is tracked |
 
 Kinds outside these 23, such as the Annex A policies, offer no draft in V1.

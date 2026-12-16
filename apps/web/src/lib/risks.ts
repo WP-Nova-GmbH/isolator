@@ -86,6 +86,8 @@ export interface ApiTask {
   ownerName: string | null;
   dueOn: string | null;
   state: State<'task'>;
+  /** When the Task was marked done, as an ISO timestamp; null until then. */
+  doneAt: string | null;
   cancelledReason: string | null;
   belongsTo: {
     kind: 'risk' | 'soa' | 'supplier' | 'incident' | 'nonconformity';

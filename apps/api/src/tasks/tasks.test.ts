@@ -123,6 +123,27 @@ describe('proposed Tasks', () => {
     await tasks.create(org.owner, proposal(org.ref));
     await expect(risks.close(org.owner, org.ref, 'Gone')).rejects.toThrow('open Task');
   });
+});
+
+describe('the Tasks list', () => {
+  it('says when a done Task was done, and nothing for an open or cancelled one', async () => {
+    const org = await withRisk();
+    const done = await tasks.create(org.owner, proposal(org.ref));
+    await tasks.commit(org.owner, done.id, { ownerId: org.owner.id, dueOn: '2099-03-01' });
+    const before = Date.now();
+    await tasks.finish(org.owner, done.id);
+    const open = await tasks.create(org.owner, proposal(org.ref));
+    await tasks.commit(org.owner, open.id, { ownerId: org.owner.id, dueOn: '2099-03-01' });
+    const cancelled = await tasks.create(org.owner, proposal(org.ref));
+    await tasks.cancel(org.owner, cancelled.id, 'Not needed');
+
+    const listed = new Map((await tasks.list(org.id)).map((task) => [task.id, task]));
+    const doneAt = listed.get(done.id)!.doneAt!;
+    expect(doneAt).toBe(new Date(doneAt).toISOString());
+    expect(Date.parse(doneAt)).toBeGreaterThanOrEqual(before);
+    expect(listed.get(open.id)!.doneAt).toBeNull();
+    expect(listed.get(cancelled.id)!.doneAt).toBeNull();
+  });
 
   it('need an owner and a due date to commit, from your own Members', async () => {
     const org = await withRisk();

@@ -24,7 +24,7 @@ const checklistKinds = readinessGroups(noRecords)
   .flatMap((item) => (item.kind ? [item.kind] : []));
 
 const templates = Object.values(DRAFT_KINDS).filter(
-  (entry): entry is DraftTemplate => entry !== undefined && entry !== 'pending',
+  (entry): entry is DraftTemplate => entry !== undefined,
 );
 
 const today = '2026-12-16';
@@ -38,13 +38,12 @@ describe('the registry', () => {
 
   it('files each template under its own kind', () => {
     for (const [kind, entry] of Object.entries(DRAFT_KINDS)) {
-      if (entry !== 'pending') expect(entry?.kind).toBe(kind);
+      expect(entry?.kind).toBe(kind);
     }
   });
 
-  it('offers no draft for a pending kind or a kind outside the checklist', () => {
-    const pending = Object.entries(DRAFT_KINDS).find(([, entry]) => entry === 'pending');
-    if (pending) expect(draftTemplate(pending[0])).toBeUndefined();
+  it('offers a draft for every checklist kind, and none for a kind outside the checklist', () => {
+    for (const kind of checklistKinds) expect(draftTemplate(kind)?.kind).toBe(kind);
     expect(draftTemplate('backup_policy')).toBeUndefined();
     expect(draftTemplate(null)).toBeUndefined();
   });

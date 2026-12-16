@@ -26,8 +26,9 @@ We rejected a chat bot or AI assistant for now: it needs an outside service or a
 
 ## Consequences
 
-- Each kind's draft is a template in `apps/web/src/lib/drafts/kinds/`, registered in `DRAFT_KINDS`. A test checks the registry covers every kind the Readiness checklist asks a Document for; kinds still to come are marked pending and show no button.
+- Each kind's draft is a template in `apps/web/src/lib/drafts/kinds/`, registered in `DRAFT_KINDS`. All 23 kinds the Readiness checklist asks a Document for have one, and a test fails when a checklist row has a kind without a template.
 - A Member who writes `[[TODO:` on purpose can't confirm until it is gone. Text written by hand almost never contains it.
 - The German ships without a separate language review, so its terms are kept in one list where they can be corrected in one place.
 - Figures for a past period would need stored history. Drafts count dated records for the period asked for and take everything else as of the day drafted, and say which is which.
-- The records a draft needs load through the frontend route `/drafts/:kind`, from the API's existing endpoints. No new endpoint or table was added.
+- The records a draft needs load through the frontend route `/drafts/:kind`, from the API's existing endpoints. No new endpoint or table was added; the Tasks list gained `doneAt`, which the database already kept. Supplier reviews take one request per active Supplier, which is fine for tens of Suppliers.
+- Prefilled answers are suggestions in English, like the dialog. Where a suggestion is left as it was, the monitoring plan and the internal audit report write it in the draft's language; elsewhere it stays as the Member sees it, to change in the text.

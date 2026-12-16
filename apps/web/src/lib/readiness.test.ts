@@ -61,6 +61,7 @@ function riskTask(ref: string, state: ApiTask['state']): ApiTask {
     ownerName: 'Anna',
     dueOn: '2027-01-31',
     state,
+    doneAt: state === 'Done' ? '2026-12-01T09:00:00.000Z' : null,
     cancelledReason: null,
     belongsTo: { kind: 'risk', ref, title: `Risk ${ref}` },
   };

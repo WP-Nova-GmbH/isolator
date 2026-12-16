@@ -3,13 +3,15 @@ import type { Asset } from '@/lib/assets';
 import type { IsmsDocument } from '@/lib/documents';
 import type { Incident } from '@/lib/incidents';
 import type { Nonconformity } from '@/lib/nonconformities';
-import type { Risk, RiskCriteria } from '@/lib/risks';
-import type { SoaEntry } from '@/lib/soa';
-import type { Supplier } from '@/lib/suppliers';
+import type { ApiTask, Risk, RiskCriteria } from '@/lib/risks';
+import type { EvidenceItem, SoaEntry } from '@/lib/soa';
+import type { Supplier, SupplierDetail, SupplierReview } from '@/lib/suppliers';
 import {
   assetCountsOf,
+  auditFindingsOf,
   criticalSuppliersOf,
   documentOf,
+  documentsByDate,
   emptyRecords,
   membersByRole,
   ownershipOf,
@@ -17,6 +19,7 @@ import {
   policyInForce,
   shapeRecords,
   sitesOf,
+  tasksFor,
   unownedOf,
 } from './records';
 
@@ -108,9 +111,12 @@ describe('shaping records for a draft', () => {
     expect(records.assets.map((entry) => entry.name)).toEqual(['CRM', 'Laptops', 'Web shop']);
     expect(records.suppliers.map((entry) => entry.name)).toEqual(['AWS', 'Personio']);
     expect(records.documents).toEqual([
-      { title: 'Scope of the ISMS', kind: 'scope', ownerId: 'm1', inForce: true, versionInForce: 1, confirmedOn: null },
+      { title: 'Scope of the ISMS', kind: 'scope', ownerId: 'm1', inForce: true, versionInForce: 1, confirmedOn: null, datedOn: null },
     ]);
-    expect(records.soa.map((entry) => entry.ref)).toEqual(['A.5.2', 'A.5.10']);
+    expect(records.soa).toEqual([
+      { ref: 'A.5.2', applicable: false, status: 'implemented', ownerId: null },
+      { ref: 'A.5.10', applicable: true, status: 'implemented', ownerId: null },
+    ]);
   });
 
   it('takes the Organization and its Members from the app, sorted by name', () => {
@@ -299,12 +305,18 @@ describe('Incidents and Nonconformities in a draft', () => {
       app,
     );
     expect(nonconformities).toEqual([
-      { ref: 'NC-002', title: 'Finding NC-002', ownerId: 'm1', open: false },
-      { ref: 'NC-010', title: 'Finding NC-010', ownerId: 'm1', open: true },
+      {
+        ref: 'NC-002', title: 'Finding NC-002', ownerId: 'm1', open: false,
+        foundIn: 'Internal audit 2026', foundOn: '2026-10-01', closedOn: '2026-11-01',
+      },
+      {
+        ref: 'NC-010', title: 'Finding NC-010', ownerId: 'm1', open: true,
+        foundIn: 'Internal audit 2026', foundOn: '2026-10-01', closedOn: null,
+      },
     ]);
-    expect(incidents.map(({ ref, open }) => [ref, open])).toEqual([
-      ['INC-001', false],
-      ['INC-003', true],
+    expect(incidents.map(({ ref, open, occurredOn, closedOn }) => [ref, open, occurredOn, closedOn])).toEqual([
+      ['INC-001', false, '2026-09-01', '2026-10-01'],
+      ['INC-003', true, '2026-09-01', null],
     ]);
   });
 
@@ -351,5 +363,161 @@ describe('the policy in force', () => {
         shapeRecords({ documents: [policy({ versionInForce: 1, lastConfirmedAt: '2026-01-01T00:00:00Z', withdrawnAt: '2026-06-01' })] }, app),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('Tasks in a draft', () => {
+  const task = (
+    title: string,
+    state: ApiTask['state'],
+    belongsTo: ApiTask['belongsTo'],
+    overrides: Partial<ApiTask> = {},
+  ): ApiTask => ({
+    id: title, title, ownerId: 'm1', ownerName: 'Anna Weber', dueOn: '2027-01-31', state,
+    doneAt: null, cancelledReason: null, belongsTo, ...overrides,
+  });
+  const onNc = (ref: string) => ({ kind: 'nonconformity' as const, ref, title: ref });
+
+  const records = shapeRecords(
+    {
+      tasks: [
+        task('Test the restore', 'Done', onNc('NC-001'), { doneAt: '2026-11-30T09:30:00.000Z' }),
+        task('Write a backup plan', 'Overdue', onNc('NC-001'), { dueOn: '2026-12-01' }),
+        task('Encrypt laptops', 'Open', { kind: 'risk', ref: 'R-02', title: 'Laptop theft' }),
+        task('Sign the DPA', 'Proposed', null, { ownerId: null, dueOn: null }),
+        task('Buy a safe', 'Cancelled', onNc('NC-002')),
+      ],
+    },
+    app,
+  );
+
+  it('says whether each is proposed, open, done or cancelled, and the day it was done', () => {
+    expect(records.tasks).toEqual([
+      { title: 'Write a backup plan', ownerId: 'm1', dueOn: '2026-12-01', state: 'open', doneOn: null, belongsTo: { kind: 'nonconformity', ref: 'NC-001' } },
+      { title: 'Buy a safe', ownerId: 'm1', dueOn: '2027-01-31', state: 'cancelled', doneOn: null, belongsTo: { kind: 'nonconformity', ref: 'NC-002' } },
+      { title: 'Encrypt laptops', ownerId: 'm1', dueOn: '2027-01-31', state: 'open', doneOn: null, belongsTo: { kind: 'risk', ref: 'R-02' } },
+      { title: 'Test the restore', ownerId: 'm1', dueOn: '2027-01-31', state: 'done', doneOn: '2026-11-30', belongsTo: { kind: 'nonconformity', ref: 'NC-001' } },
+      { title: 'Sign the DPA', ownerId: null, dueOn: null, state: 'proposed', doneOn: null, belongsTo: null },
+    ]);
+  });
+
+  it('gives the Tasks of one Nonconformity or risk', () => {
+    expect(tasksFor(records, 'nonconformity', 'NC-001').map((entry) => entry.title)).toEqual([
+      'Write a backup plan',
+      'Test the restore',
+    ]);
+    expect(tasksFor(records, 'risk', 'R-02').map((entry) => entry.title)).toEqual(['Encrypt laptops']);
+    expect(tasksFor(records, 'risk', 'R-09')).toEqual([]);
+  });
+});
+
+describe('Supplier reviews in a draft', () => {
+  const review = (reviewedOn: string, outcome: SupplierReview['outcome']): SupplierReview => ({
+    id: reviewedOn, reviewedOn, reviewerName: 'Anna Weber', outcome, notes: '', nextReviewOn: '2027-12-01',
+  });
+  const detail = (ref: string, name: string, reviews: SupplierReview[], endedAt: string | null = null): SupplierDetail => ({
+    ...supplier(ref, name, { endedAt }), files: [], reviews, assets: [], risks: [], history: [],
+  });
+
+  it('gathers the reviews of every active Supplier, by date', () => {
+    const records = shapeRecords(
+      {
+        supplierDetails: [
+          detail('S-02', 'Personio', [review('2026-06-01', 'no_concerns')]),
+          detail('S-01', 'AWS', [review('2026-09-15', 'concerns'), review('2025-09-10', 'no_concerns')]),
+          detail('S-03', 'Old host', [review('2026-02-01', 'stop_using')], '2026-03-01'),
+        ],
+      },
+      app,
+    );
+    expect(records.supplierReviews).toEqual([
+      { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2025-09-10', outcome: 'no_concerns' },
+      { supplierRef: 'S-02', supplier: 'Personio', reviewedOn: '2026-06-01', outcome: 'no_concerns' },
+      { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
+    ]);
+  });
+});
+
+describe('Evidence, scans and Risk assessments in a draft', () => {
+  const evidence = (ref: string, title: string, expiresOn: string | null): EvidenceItem => ({
+    id: title, ref, controlTitle: ref, title, kind: 'File', location: null, upload: null,
+    document: null, datedOn: null, expiresOn, addedBy: 'Anna Weber', state: 'Current',
+  });
+  const scanned = { lastScanAt: '2026-12-15T08:00:00Z', notRun: 0 };
+
+  const records = shapeRecords(
+    {
+      evidence: [evidence('A.8.13', 'Backup report', '2026-11-30'), evidence('A.5.31', 'Legal register', null)],
+      assets: [
+        asset('Web shop', { server: { ...scanned, scanningSince: '2026-01-01T00:00:00Z', os: 'Debian', failing: 2 } }),
+        asset('Backend', { repository: { ...scanned, fullName: 'acme/backend', linkedSince: '2026-02-01T00:00:00Z', failing: 0 } }),
+        asset('Old server', { server: { ...scanned, scanningSince: null, os: null, failing: 5 } }),
+        asset('Retired box', { retiredAt: '2026-05-01', server: { ...scanned, scanningSince: '2026-01-01T00:00:00Z', os: null, failing: 1 } }),
+      ],
+      riskAssessments: {
+        assessments: [
+          { id: 'b', title: 'Risk assessment 2026', date: '2026-12-01', completed: false, risks: 3, aboveThreshold: 2, completedBy: null },
+          { id: 'a', title: 'Risk assessment 2025', date: '2025-11-20', completed: true, risks: 4, aboveThreshold: 1, completedBy: 'Anna Weber' },
+        ],
+        nextDue: '2026-11-20',
+      },
+    },
+    app,
+  );
+
+  it('keeps the Evidence with its control and when it expires', () => {
+    expect(records.evidence).toEqual([
+      { ref: 'A.5.31', title: 'Legal register', expiresOn: null },
+      { ref: 'A.8.13', title: 'Backup report', expiresOn: '2026-11-30' },
+    ]);
+  });
+
+  it('counts failing checks of the servers and repositories still scanned', () => {
+    expect(records.scans).toEqual([
+      { asset: 'Backend', source: 'repository', failing: 0 },
+      { asset: 'Web shop', source: 'server', failing: 2 },
+    ]);
+  });
+
+  it('keeps the Risk assessments, oldest first', () => {
+    expect(records.riskAssessments).toEqual([
+      { title: 'Risk assessment 2025', date: '2025-11-20', completed: true, risks: 4, aboveThreshold: 1 },
+      { title: 'Risk assessment 2026', date: '2026-12-01', completed: false, risks: 3, aboveThreshold: 2 },
+    ]);
+  });
+});
+
+describe('Documents of a kind by date', () => {
+  it('puts the newest first, by the date the version carries or else the day it was confirmed', () => {
+    const records = shapeRecords(
+      {
+        documents: [
+          document('Audit report Q1', { kind: 'internal_audit_report', datedOn: '2026-03-20' }),
+          document('Audit report Q3', { kind: 'internal_audit_report', versionInForce: 1, lastConfirmedAt: '2026-09-30T10:00:00Z' }),
+          document('Audit report, undated', { kind: 'internal_audit_report' }),
+          document('Scope of the ISMS', { datedOn: '2026-12-01' }),
+        ],
+      },
+      app,
+    );
+    expect(documentsByDate(records, 'internal_audit_report').map(({ title, date }) => [title, date])).toEqual([
+      ['Audit report Q3', '2026-09-30'],
+      ['Audit report Q1', '2026-03-20'],
+      ['Audit report, undated', null],
+    ]);
+  });
+});
+
+describe('audit findings', () => {
+  it('are the Nonconformities found in an audit, in English or German', () => {
+    const records = {
+      ...emptyRecords(),
+      nonconformities: [
+        { ref: 'NC-001', title: 'A', ownerId: 'm1', open: true, foundIn: 'Internal audit 2026', foundOn: '2026-10-01', closedOn: null },
+        { ref: 'NC-002', title: 'B', ownerId: 'm1', open: true, foundIn: 'Internes AUDIT Q3', foundOn: '2026-10-01', closedOn: null },
+        { ref: 'NC-003', title: 'C', ownerId: 'm1', open: true, foundIn: 'Customer complaint', foundOn: '2026-10-01', closedOn: null },
+      ],
+    };
+    expect(auditFindingsOf(records).map((entry) => entry.ref)).toEqual(['NC-001', 'NC-002']);
   });
 });

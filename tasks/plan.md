@@ -103,19 +103,19 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [x] **Checkpoint G:** batch 3 done; review and commit
 
 ### Batch 4: clauses 9–10
-- [ ] 27 API: the Tasks list returns `doneAt`
-- [ ] 28 Records: Tasks, Evidence, Supplier reviews, scans, audit findings
-- [ ] 29 The reporting period (`period.ts`)
-- [ ] **Checkpoint H:** all tests incl. API; review the period figures with you
-- [ ] 30 Monitoring and measurement plan (9.1)
-- [ ] 31 Performance report (9.1)
-- [ ] 32 Internal audit programme (9.2.2)
-- [ ] **Checkpoint I:** tests pass; the performance report on the harness
-- [ ] 33 Internal audit report (9.2.2)
-- [ ] 34 Management review (9.3)
-- [ ] 35 Improvement plan (10.1)
-- [ ] 36 Finish: no pending kinds, roadmap, spec implemented, ADR checked
-- [ ] **Checkpoint J:** batch 4 done; review and commit
+- [x] 27 API: the Tasks list returns `doneAt`
+- [x] 28 Records: Tasks, Evidence, Supplier reviews, scans, audit findings
+- [x] 29 The reporting period (`period.ts`)
+- [x] **Checkpoint H:** all tests incl. API; review the period figures with you
+- [x] 30 Monitoring and measurement plan (9.1)
+- [x] 31 Performance report (9.1)
+- [x] 32 Internal audit programme (9.2.2)
+- [x] **Checkpoint I:** tests pass; the performance report on the harness
+- [x] 33 Internal audit report (9.2.2)
+- [x] 34 Management review (9.3)
+- [x] 35 Improvement plan (10.1)
+- [x] 36 Finish: no pending kinds, roadmap, spec implemented, ADR checked
+- [x] **Checkpoint J:** batch 4 done; review and commit
 
 ## Risks and mitigations
 

@@ -14,8 +14,8 @@ const records: DraftRecords = {
     { name: 'Payroll export', type: 'information', location: '', address: '', ownerId: null, technicalOwnerId: null },
   ],
   suppliers: [
-    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: null },
-    { ref: 'S-02', name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null, ownerId: null },
+    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: null, nextReviewOn: '2027-06-01' },
+    { ref: 'S-02', name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null, ownerId: null, nextReviewOn: '2027-06-01' },
   ],
 };
 

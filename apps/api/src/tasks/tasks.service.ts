@@ -158,6 +158,7 @@ export class TasksService {
         ownerName,
         dueOn: task.dueOn,
         state: this.state(task, now),
+        doneAt: task.doneAt?.toISOString() ?? null,
         cancelledReason: task.cancelledReason,
         belongsTo: this.belongsTo(row),
       };

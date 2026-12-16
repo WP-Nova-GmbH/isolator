@@ -7,9 +7,9 @@ import { draftTemplate } from '@/lib/drafts';
 import type { LoadedRecords } from '@/lib/drafts/records';
 import type { Nonconformity } from '@/lib/nonconformities';
 import type { RecordSource } from '@/lib/drafts/types';
-import type { Risk, RiskAssessmentList, RiskCriteria } from '@/lib/risks';
-import type { SoaEntry } from '@/lib/soa';
-import type { Supplier } from '@/lib/suppliers';
+import type { ApiTask, Risk, RiskAssessmentList, RiskCriteria } from '@/lib/risks';
+import type { EvidenceItem, SoaEntry } from '@/lib/soa';
+import type { Supplier, SupplierDetail } from '@/lib/suppliers';
 
 const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
   assets: async () => ({ assets: await api<Asset[]>('/assets') }),
@@ -26,6 +26,19 @@ const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
   }),
   incidents: async () => ({ incidents: await api<Incident[]>('/incidents') }),
   documents: async () => ({ documents: await api<IsmsDocument[]>('/documents') }),
+  // Every Task, open or not, of the records still in use.
+  tasks: async () => ({ tasks: await api<ApiTask[]>('/tasks') }),
+  evidence: async () => ({ evidence: await api<EvidenceItem[]>('/evidence') }),
+  // Reviews are on each Supplier's own page: one request per active Supplier, all at once.
+  supplierReviews: async () => {
+    const suppliers = await api<Supplier[]>('/suppliers');
+    const supplierDetails = await Promise.all(
+      suppliers
+        .filter((supplier) => supplier.endedAt === null)
+        .map((supplier) => api<SupplierDetail>(`/suppliers/${encodeURIComponent(supplier.ref)}`)),
+    );
+    return { suppliers, supplierDetails };
+  },
 };
 
 /**
@@ -42,6 +55,8 @@ export async function draftRecordsLoader({
     // Whether a risk is above the acceptance threshold depends on the criteria.
     const needs = new Set(template.needs);
     if (needs.has('risks')) needs.add('riskCriteria');
+    // Supplier reviews load the Suppliers too.
+    if (needs.has('supplierReviews')) needs.delete('suppliers');
     const parts = await Promise.all([...needs].map((source) => sources[source]()));
     return { records: Object.assign({}, ...parts) };
   } catch (error) {
