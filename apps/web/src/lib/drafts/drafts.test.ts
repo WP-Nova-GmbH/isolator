@@ -4,8 +4,7 @@ import { readinessGroups, type ReadinessData } from '@/lib/readiness';
 import type { RiskCriteria } from '@/lib/risks';
 import { prefilledAnswers } from './answers';
 import { DRAFT_KINDS, draftTemplate, writeDraft } from './index';
-import { records, today } from './kinds/fixture';
-import { emptyRecords } from './records';
+import { emptyRecords, records, today } from './kinds/fixture';
 import { LANGUAGES, type Answers, type Column, type DraftInput, type DraftTemplate, type Row } from './types';
 
 // The rules every template follows. Each kind's own test checks what it draws from records and

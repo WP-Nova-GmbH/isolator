@@ -1,7 +1,6 @@
 import { documentKindLabel } from '@isolator/document-kinds';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useFetcher } from 'react-router';
-import type { QuestionMember } from '@/components/answer-input';
 import { Field } from '@/components/field';
 import { FormDialog, FormDialogBody, FormDialogFooter } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
@@ -105,7 +104,6 @@ function Questionnaire({ template, records, replacing, onFill }: QuestionnairePr
   const [answers, setAnswers] = useState<Record<string, Answer>>(() =>
     prefilledAnswers(template.questions, { records, today }),
   );
-  const members: QuestionMember[] = records.members.map(({ id, name }) => ({ id, name }));
 
   function fill(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,7 +134,7 @@ function Questionnaire({ template, records, replacing, onFill }: QuestionnairePr
             question={question}
             value={answers[question.id]}
             onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))}
-            members={members}
+            members={records.members}
           />
         ))}
         {replacing && (

@@ -1,4 +1,4 @@
-import { memberName, rows } from '../answers';
+import { memberName, rows, suggestedInLanguage } from '../answers';
 import { compose, heading } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
@@ -44,13 +44,16 @@ const TRACKED = {
 
 type TrackedId = keyof typeof TRACKED;
 
+/** The measure of each suggestion, which drafts in the draft's language while the Member leaves it. */
+const SUGGESTED = Object.fromEntries(Object.entries(TRACKED).map(([id, { measure }]) => [id, { measure }]));
+
 function suggested(records: DraftRecords): Row[] {
   const ids = (Object.keys(TRACKED) as TrackedId[]).filter(
     (id) => id !== 'failingChecks' || records.scans.length > 0,
   );
-  // `tracked` isn't a column: the dialog keeps it as the Member edits the row.
+  // `suggested` isn't a column: the dialog keeps it as the Member edits the row.
   return ids.map((id) => ({
-    tracked: id,
+    suggested: id,
     measure: TRACKED[id].measure.en,
     who: '',
     when: '',
@@ -105,10 +108,8 @@ const wording = {
 const isTracked = (id: string | undefined): id is TrackedId => id !== undefined && id in TRACKED;
 
 function measureBlock(w: (typeof wording)[Language], language: Language, records: DraftRecords, row: Row) {
-  const tracked = isTracked(row.tracked) ? TRACKED[row.tracked] : undefined;
-  // A suggestion the Member left as it was is written in the draft's language.
-  const measure =
-    tracked && (!row.measure || row.measure === tracked.measure.en) ? tracked.measure[language] : row.measure;
+  const tracked = isTracked(row.suggested) ? TRACKED[row.suggested] : undefined;
+  const { measure } = suggestedInLanguage(row, SUGGESTED, language);
   const cell = (value: string | undefined, missing: string) => value || gap(missing);
   return [
     `- ${w.measure}: ${cell(measure, w.measureMissing)}`,

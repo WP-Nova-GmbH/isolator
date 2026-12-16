@@ -35,7 +35,7 @@ const wording = {
     recipientsText: 'The policy is also given to these interested parties:',
     recipientsMissing: 'which interested parties receive the policy, or that none do',
     approval: 'Approval and review',
-    signerText: (signer: string) => `Approved for the management by: ${signer}`,
+    signerText: (signer: string) => `Approved on behalf of the management by: ${signer}`,
     signerMissing: 'who',
     reviewText: (interval: string) =>
       `This policy is reviewed ${interval}.`,
@@ -67,7 +67,7 @@ const wording = {
     recipientsText: `Die ${de.policyShort} geht außerdem an:`,
     recipientsMissing: `wer außerhalb der ${de.organization} die ${de.policyShort} erhält, oder dass niemand sie erhält`,
     approval: 'Freigabe und Überprüfung',
-    signerText: (signer: string) => `Freigegeben für die ${de.management} von: ${signer}`,
+    signerText: (signer: string) => `Im Namen der ${de.management} freigegeben von: ${signer}`,
     signerMissing: 'wer',
     reviewText: (interval: string) =>
       `Diese ${de.policyShort} wird ${interval} überprüft.`,

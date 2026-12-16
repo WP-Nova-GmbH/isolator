@@ -141,14 +141,16 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   });
 
   const climate = yesNo(answers, 'climate');
+  const which = text(answers, 'climateWhich');
   sections.push({
     title: w.climate,
+    // Requirements named without the yes or no are kept: the gap asks only for the yes or no.
     body:
-      climate === undefined
-        ? [gap(w.climateMissing)]
+      climate === false
+        ? [w.noClimate]
         : climate
-          ? [text(answers, 'climateWhich') ?? gap(w.climateWhichMissing)]
-          : [w.noClimate],
+          ? [which ?? gap(w.climateWhichMissing)]
+          : [gap(w.climateMissing), ...(which ? [which] : [])],
   });
 
   return compose([

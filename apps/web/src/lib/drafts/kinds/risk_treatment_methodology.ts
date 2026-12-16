@@ -40,7 +40,7 @@ const wording = {
     approvalText:
       'The risk owner approves the treatment and accepts the risk that remains by confirming the risk’s rating and treatment in Isolator. A risk with a treatment is rated again after treatment before it can be confirmed.',
     acceptor: (who: string) =>
-      `A risk that remains above the acceptance threshold after treatment can only be accepted by ${who}.`,
+      `A risk that remains above the acceptance threshold after treatment needs the approval of ${who}, in addition to the risk owner’s Confirmation.`,
     acceptorMissing: 'who',
     status: 'Status',
     statusText: (asOf: string) => `Treatments in the risk register, as of ${asOf}:`,
@@ -74,7 +74,7 @@ const wording = {
     approval: `Freigabe und verbleibendes ${de.risk}`,
     approvalText: `Der ${de.riskOwner} gibt die ${de.treatment} frei und akzeptiert das verbleibende ${de.risk} mit der ${de.confirmation} von ${de.rating} und ${de.treatment} in Isolator. Ein ${de.risk} mit einer ${de.treatment} wird nach der ${de.treatment} erneut eingestuft, bevor es bestätigt werden kann.`,
     acceptor: (who: string) =>
-      `Ein ${de.risk}, das nach der ${de.treatment} über der ${de.acceptanceThreshold} bleibt, kann nur ${who} akzeptieren.`,
+      `Ein ${de.risk}, das nach der ${de.treatment} über der ${de.acceptanceThreshold} bleibt, braucht zusätzlich zur ${de.confirmation} durch den ${de.riskOwner} die Freigabe von ${who}.`,
     acceptorMissing: 'wer',
     status: 'Stand',
     statusText: (asOf: string) => `So werden die ${de.risks} im ${de.riskRegister} behandelt, Stand ${asOf}:`,

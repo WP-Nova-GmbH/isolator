@@ -139,7 +139,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const periodGap = gap(from && to ? w.periodReversed : w.periodMissing);
   const figures = periodFigures(records, period ?? { from: today, to: today }, today);
   const participants = lines(answers, 'participants');
-  const previous = documentsByDate(records, 'management_review').find((document) => document.inForce);
+  const previous = documentsByDate(records, 'management_review').find((document) => document.versionInForce !== null);
   const audit = documentsByDate(records, 'internal_audit_report')[0];
   const objectives = documentOf(records, 'objectives');
   const nonconformities = records.nonconformities.filter(

@@ -13,7 +13,7 @@ describe('the communication plan draft', () => {
     expect(suggested.map((row) => [row.what, row.who])).toEqual([
       ['Incident reports', 'The Incident’s owner'],
       ['Nonconformities and their correction', 'The Nonconformity’s owner'],
-      ['Results of risk reviews', 'The risk owners'],
+      ['Results of Risk assessments', 'The risk owners'],
       ['The information security policy', 'The information security officer'],
       ['Results of the management review', 'The management'],
     ]);
@@ -44,14 +44,14 @@ describe('the communication plan draft', () => {
   it('leaves out the rows the Member removed, and marks empty cells', () => {
     const answers: Answers = { plan: [suggested[0], filled[3]] };
     const content = draft(communicationPlan, 'en', answers);
-    expect(content).not.toContain('Results of risk reviews');
+    expect(content).not.toContain('Results of Risk assessments');
     expect(content).toContain('- What: Incident reports\n  When: [[TODO: when]]\n  With whom: [[TODO: with whom]]\n  How: [[TODO: how]]\n  Who: The Incident’s owner');
     expect(countGaps(content)).toBe(3);
   });
 
   it('names the owners of risks and of open Incidents and Nonconformities', () => {
     expect(draft(communicationPlan, 'en', { plan: filled })).toContain(
-      'The owners this plan names, as of 2026-12-16:\n- Risks: Anna Weber, Ben Krause\n- Open Incidents: Ben Krause\n- Open Nonconformities: Ben Krause',
+      'The owners of risks, Incidents and Nonconformities, as of 2026-12-16:\n- Risks: Anna Weber, Ben Krause\n- Open Incidents: Ben Krause\n- Open Nonconformities: Ben Krause',
     );
   });
 });

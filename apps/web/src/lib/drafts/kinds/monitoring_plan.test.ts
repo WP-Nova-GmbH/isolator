@@ -53,6 +53,17 @@ describe('the monitoring plan draft', () => {
     expect(content).toContain('- Messgröße: Tasks past their date\n  Quelle: Isolator, Seite „Tasks“');
   });
 
+  it('leaves out a suggested row the Member emptied, and marks a measure they cleared', () => {
+    const emptied = filled.map((row, index) =>
+      index === 1 ? { ...row, measure: '', who: '', when: '', analysedBy: '', analysedWhen: '' } : row,
+    );
+    expect(draft(monitoringPlan, 'de', { measures: emptied })).not.toContain('Überfällige Aufgaben');
+    const cleared = filled.map((row, index) => (index === 1 ? { ...row, measure: '' } : row));
+    expect(draft(monitoringPlan, 'de', { measures: cleared })).toContain(
+      '- Messgröße: [[TODO: die Messgröße]]\n  Quelle: Isolator, Seite „Tasks“',
+    );
+  });
+
   it('takes further measures the Member adds, with no source in Isolator', () => {
     const own = { measure: 'Phishing test click rate', who: 'm2', when: 'Quarterly', analysedBy: 'ISO', analysedWhen: 'Quarterly' };
     const content = draft(monitoringPlan, 'en', { measures: [...filled, own] });

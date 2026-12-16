@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asOfTodayLines } from './figures';
-import { today } from './kinds/fixture';
+import { emptyRecords, today } from './kinds/fixture';
 import { defaultPeriod, periodFigures } from './period';
-import { emptyRecords } from './records';
 import type { DraftRecords, DraftScan } from './types';
 
 const scan = (asset: string, overrides: Partial<DraftScan>): DraftScan => ({
@@ -33,15 +32,15 @@ describe('the scan figures', () => {
       expect.arrayContaining([
         '- Failing checks in scans: 2 (Web shop: 2)',
         '- Checks in scans that couldn’t run: 3 (Mail server: 3)',
-        '- Scanned assets with no scan yet: 1 (New box)',
-        '- Scans older than 3 days: 1 (Old box, last scan on 2026-12-01)',
+        '- Assets waiting for their first scan: 1 (New box)',
+        '- Overdue scans, the last one 3 or more days ago: 1 (Old box, last scan on 2026-12-01)',
       ]),
     );
     expect(lines('de', records)).toEqual(
       expect.arrayContaining([
         '- Prüfungen in Scans, die nicht laufen konnten: 3 (Mail server: 3)',
-        '- Gescannte Assets noch ohne Scan: 1 (New box)',
-        '- Scans, die älter als 3 Tage sind: 1 (Old box, letzter Scan am 01.12.2026)',
+        '- Assets, die auf ihren ersten Scan warten: 1 (New box)',
+        '- Überfällige Scans, der letzte vor 3 oder mehr Tagen: 1 (Old box, letzter Scan am 01.12.2026)',
       ]),
     );
   });

@@ -45,7 +45,7 @@ describe('the risk treatment methodology draft', () => {
 
   it('marks who may accept a remaining risk, and how progress is reviewed', () => {
     const content = draft(riskTreatmentMethodology, 'en', {});
-    expect(content).toContain('can only be accepted by [[TODO: who]].');
+    expect(content).toContain('needs the approval of [[TODO: who]], in addition to the risk owner’s Confirmation.');
     expect(countGaps(content)).toBe(2);
   });
 });

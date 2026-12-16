@@ -1,8 +1,7 @@
-import { roleLabels } from '@/lib/members';
 import { lines, rows } from '../answers';
 import { blocks, bullets, compose, date, heading } from '../format';
 import { gap } from '../gaps';
-import { ROLE_RIGHTS } from '../options';
+import { roleRightsLines } from '../options';
 import { membersByRole } from '../records';
 import { de } from '../terms';
 import type { DraftInput, DraftTemplate, Language } from '../types';
@@ -30,7 +29,6 @@ const wording = {
     access: 'Access',
     accessText: (organization: string, asOf: string) =>
       `Only Members of ${organization} in Isolator can see its Documents. What each Role may do, as of ${asOf}:`,
-    rightsLabel: 'Rights',
     accessMissing: 'who has access to the Documents in Isolator',
     external: 'Documents of outside origin',
     documentLabel: 'Document',
@@ -51,36 +49,35 @@ const wording = {
     title: de.documentControl,
     purpose: 'Zweck',
     purposeText: (organization: string) =>
-      `Dieses Dokument beschreibt, wie ${organization} die Dokumente und Aufzeichnungen im ${de.ismsLong} (${de.isms}) erstellt, ändert, freigibt, aufbewahrt und schützt.`,
+      `Dieses Dokument beschreibt, wie ${organization} die ${de.documents} und Aufzeichnungen im ${de.ismsLong} (${de.isms}) erstellt, ändert, freigibt, aufbewahrt und schützt.`,
     organizationMissing: `Name der ${de.organization}`,
-    isolator: 'Dokumente in Isolator',
+    isolator: `${de.documents} in Isolator`,
     rules: [
       'Jedes Dokument wird in Isolator geführt, mit Titel, Art, verantwortlicher Person und seinen Versionen.',
       'Eine neue Version beginnt als Entwurf, der sich ändern lässt, bis er bestätigt ist.',
       'Jede Version wird in Isolator bestätigt. Isolator hält fest, wer bestätigt hat und wann. Eine Version mit einer offenen Lücke lässt sich nicht bestätigen.',
       'Inhalt und Datum einer bestätigten Version lassen sich nicht ändern. Eine Änderung braucht eine neue Version, die wiederum bestätigt wird. Die zuletzt bestätigte Version bleibt in Kraft, bis eine neuere bestätigt ist.',
-      'Ein Dokument, das nicht mehr gilt, wird mit Begründung zurückgezogen. Es bleibt mit allen Versionen erhalten und kann wieder in Kraft gesetzt werden. Nur ein Dokument, das nie bestätigt wurde, lässt sich löschen.',
-      `Jede Änderung steht im ${de.auditTrail}: wer, wann, was sich geändert hat und, wo eine Begründung verlangt wird, warum. Einträge lassen sich nur hinzufügen, nie ändern oder löschen.`,
+      `Ein Dokument, das nicht mehr gilt, wird mit ${de.reason} zurückgezogen. Es bleibt mit allen Versionen erhalten und kann wieder in Kraft gesetzt werden. Nur ein Dokument, das nie bestätigt wurde, lässt sich löschen.`,
+      `Jede Änderung steht im ${de.auditTrail}: wer, wann, was sich geändert hat und, wo eine ${de.reason} verlangt wird, warum. Einträge lassen sich nur hinzufügen, nie ändern oder löschen.`,
     ],
     access: 'Zugriff',
     accessText: (organization: string, asOf: string) =>
-      `Die Dokumente von ${organization} in Isolator sehen nur deren ${de.members}. Was jede ${de.role} darf, Stand ${asOf}:`,
-    rightsLabel: 'Rechte',
-    accessMissing: 'wer in Isolator Zugriff auf die Dokumente hat',
-    external: 'Dokumente externer Herkunft',
+      `Die ${de.documents} von ${organization} in Isolator sehen nur deren ${de.members}. Was jede ${de.role} darf, Stand ${asOf}:`,
+    accessMissing: `wer in Isolator Zugriff auf die ${de.documents} hat`,
+    external: `${de.documents} externer Herkunft`,
     documentLabel: 'Dokument',
     documentMissing: 'das Dokument',
     keptLabel: 'Aufbewahrungsort',
     keptMissing: 'wo es aufbewahrt wird',
-    externalMissing: 'Dokumente externer Herkunft, etwa Verträge oder Handbücher, und wo sie aufbewahrt werden, oder dass es keine gibt',
+    externalMissing: `${de.documents} externer Herkunft, etwa Verträge oder Handbücher, und wo sie aufbewahrt werden, oder dass es keine gibt`,
     retention: 'Aufbewahrung',
     recordLabel: 'Aufzeichnung',
     recordMissing: 'die Aufzeichnung',
     periodLabel: 'Aufbewahrungsfrist',
     periodMissing: 'wie lange',
     retentionMissing: 'wie lange jede Art von Aufzeichnung aufbewahrt wird',
-    outside: 'Dokumente außerhalb von Isolator',
-    outsideMissing: 'Dokumente, die außerhalb von Isolator geführt werden, oder dass es keine gibt',
+    outside: `${de.documents} außerhalb von Isolator`,
+    outsideMissing: `${de.documents}, die außerhalb von Isolator geführt werden, oder dass es keine gibt`,
   },
 };
 
@@ -100,10 +97,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
       ...(byRole.length
         ? [
             w.accessText(organization, date(language, today)),
-            ...byRole.flatMap(({ role, members }) => [
-              `- ${roleLabels[role]}: ${members.map((member) => member.name).join(', ')}`,
-              `  ${w.rightsLabel}: ${ROLE_RIGHTS[role][language]}`,
-            ]),
+            ...roleRightsLines(byRole, language),
           ]
         : [gap(w.accessMissing)]),
     ],

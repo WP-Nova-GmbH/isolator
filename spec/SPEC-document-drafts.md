@@ -91,7 +91,7 @@ The performance report and the management review report on a period the Member c
   - Risk assessments, by when they were completed. The Risk assessment list gives a completed one only its completion date, so one still in progress is named as of the day drafted, with the day it started;
   - Evidence, by when it expired, if that is before the day drafted.
 - **As of the day drafted:** risks by band and above the threshold, overdue Tasks, overdue Supplier reviews, the SoA, and scan results. The draft says so. For risks it also quotes the latest completed Risk assessment, which is a dated snapshot of the register.
-- **One small API addition:** the Tasks list returns `doneAt`, which the database already keeps. Nothing else changes in the API's responses.
+- **Two small API additions:** the Tasks list returns `doneAt`, and the Suppliers list returns each Supplier's reviews (date and outcome). The database already keeps both. Nothing else changes in the API's responses.
 
 ### Confirmation
 
@@ -177,6 +177,7 @@ apps/web/src/routes/document-detail.tsx          the gap count on the Confirmati
 apps/api/src/documents/documents.service.ts      confirm() refuses a version with gaps
 apps/api/src/documents/documents.test.ts         tests for that
 apps/api/src/tasks/tasks.service.ts              the Tasks list returns doneAt
+apps/api/src/suppliers/suppliers.service.ts      the Suppliers list returns each review's date and outcome
 docs/adr/0011-documents-are-drafted-from-records-and-questions.md
 docs/design-system.md                             DraftDialog in the components table
 GLOSSARY.md                                       Draft and gap, on the Document entry
@@ -281,7 +282,7 @@ Conventions, as in the rest of the repo:
 3. Replacing an existing draft's text asks for confirmation first.
 4. Every draft uses the records listed in [The 23 kinds](#the-23-kinds) and marks every missing fact as a gap. A test proves both for each kind and language.
 5. The API refuses to confirm a version with gaps (409) and names how many are left. Documents without gaps confirm exactly as before.
-6. There are no new tables, migrations, endpoints, dependencies or outside calls. Answers aren't stored. The only change to an API response is `doneAt` on the Tasks list.
+6. There are no new tables, migrations, endpoints, dependencies or outside calls. Answers aren't stored. The only changes to API responses are `doneAt` on the Tasks list and the reviews on the Suppliers list.
 7. The German and English texts are our own wording. Every German template takes its terms from the shared list. There is no separate language review: the German ships after the normal code review.
 8. The performance report and management review count dated records for the chosen period, and say which figures are as of the day drafted.
 9. `npm run typecheck`, `npm test` and `npm run build` pass after each batch. ADR 0011, the design system, the glossary and the roadmap are updated.

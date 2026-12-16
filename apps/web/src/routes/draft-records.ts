@@ -15,9 +15,15 @@ const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
   assets: async () => ({ assets: await api<Asset[]>('/assets') }),
   suppliers: async () => ({ suppliers: await api<Supplier[]>('/suppliers') }),
   soa: async () => ({ soa: await api<SoaEntry[]>('/soa') }),
-  // Open risks only, which is what the endpoint returns without ?state=closed.
-  risks: async () => ({ risks: await api<Risk[]>('/risks') }),
-  riskCriteria: async () => ({ riskCriteria: await api<RiskCriteria>('/risk-criteria') }),
+  // Open risks only, which is what the endpoint returns without ?state=closed. Whether a risk
+  // is above the acceptance threshold depends on the criteria, so they always come along.
+  risks: async () => {
+    const [risks, riskCriteria] = await Promise.all([
+      api<Risk[]>('/risks'),
+      api<RiskCriteria>('/risk-criteria'),
+    ]);
+    return { risks, riskCriteria };
+  },
   riskAssessments: async () => ({
     riskAssessments: await api<RiskAssessmentList>('/risk-assessments'),
   }),
@@ -50,9 +56,7 @@ export async function draftRecordsLoader({
   const template = draftTemplate(params.kind);
   if (!template) return { error: 'This kind of Document has no draft.' };
   try {
-    // Whether a risk is above the acceptance threshold depends on the criteria.
     const needs = new Set(template.needs);
-    if (needs.has('risks')) needs.add('riskCriteria');
     // Supplier reviews load the Suppliers too.
     if (needs.has('supplierReviews')) needs.delete('suppliers');
     const parts = await Promise.all([...needs].map((source) => sources[source]()));

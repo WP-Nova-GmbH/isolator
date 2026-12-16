@@ -65,10 +65,6 @@ export function draftTemplate(kind: string | null | undefined): DraftTemplate | 
   return kind ? templates.get(kind) : undefined;
 }
 
-export function draftableKinds(): DocumentKind[] {
-  return [...templates.keys()] as DocumentKind[];
-}
-
 /** The title and the text of a draft, in one language. */
 export function writeDraft(template: DraftTemplate, language: Language, input: DraftInput) {
   return { title: template.title[language], content: template.draft[language](input) };

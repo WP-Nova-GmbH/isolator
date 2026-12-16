@@ -124,8 +124,10 @@ export function periodFigures(records: DraftRecords, period: Period, today: stri
       failingChecks: records.scans.reduce((sum, scan) => sum + scan.failing, 0),
       scansNotRun: records.scans.filter((scan) => scan.notRun > 0),
       scansAwaited: records.scans.filter((scan) => scan.lastScanOn === null),
+      // The asset page counts 72 hours from the scan's time. By day, a scan as old as that is
+      // overdue: at most a day early, never late, so the draft never reads as all well first.
       scansOverdue: records.scans.filter(
-        (scan) => scan.lastScanOn !== null && scan.lastScanOn < daysBefore(today, STALE_SCAN_DAYS),
+        (scan) => scan.lastScanOn !== null && scan.lastScanOn <= daysBefore(today, STALE_SCAN_DAYS),
       ),
       latestRiskAssessment: completed.at(-1) ?? null,
       riskAssessmentInProgress: records.riskAssessments.filter((assessment) => !assessment.completed).at(-1) ?? null,

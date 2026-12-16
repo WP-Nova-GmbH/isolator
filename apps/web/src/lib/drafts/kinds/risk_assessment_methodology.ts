@@ -56,7 +56,7 @@ const wording = {
     title: de.riskAssessmentMethod,
     purpose: 'Zweck',
     purposeText: (organization: string) =>
-      `Dieses Dokument beschreibt, wie ${organization} ${de.risks} für die eigenen Informationen findet, einstuft und bewertet, damit jede ${de.riskAssessment} gleich abläuft und ihre Ergebnisse mit der vorigen vergleichbar sind.`,
+      `Dieses Dokument beschreibt, wie ${organization} ${de.risks} für die eigenen Informationen findet, einstuft und bewertet, damit jede ${de.riskAssessment} gleich abläuft und ihre Ergebnisse mit denen der vorigen vergleichbar sind.`,
     organizationMissing: `Name der ${de.organization}`,
     finding: `${de.risks} finden`,
     findingText: [
@@ -149,7 +149,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
 
 export const riskAssessmentMethodology: DraftTemplate = {
   kind: 'risk_assessment_methodology',
-  needs: ['risks', 'riskCriteria', 'riskAssessments'],
+  needs: ['risks', 'riskAssessments'],
   questions: [
     { id: 'assessor', type: 'member', label: 'Who runs the Risk assessments?' },
     {

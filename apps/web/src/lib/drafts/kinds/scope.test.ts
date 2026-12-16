@@ -1,17 +1,17 @@
 import { countGaps } from '@isolator/document-kinds';
 import { describe, expect, it } from 'vitest';
 import { writeDraft } from '../index';
-import { emptyRecords } from '../records';
 import type { Answers, DraftRecords, Question } from '../types';
+import { emptyRecords } from './fixture';
 import { scope } from './scope';
 
 const records: DraftRecords = {
   ...emptyRecords('Acme GmbH'),
   assets: [
-    { name: 'Customer database', type: 'information', location: 'Berlin office', address: '', ownerId: null, technicalOwnerId: null },
-    { name: 'Web shop', type: 'software', location: 'AWS eu-central-1', address: '10.0.0.4', ownerId: null, technicalOwnerId: null },
-    { name: 'Laptops', type: 'hardware', location: 'Berlin office', address: '', ownerId: null, technicalOwnerId: null },
-    { name: 'Payroll export', type: 'information', location: '', address: '', ownerId: null, technicalOwnerId: null },
+    { name: 'Customer database', type: 'information', location: 'Berlin office', ownerId: null, technicalOwnerId: null },
+    { name: 'Web shop', type: 'software', location: 'AWS eu-central-1', ownerId: null, technicalOwnerId: null },
+    { name: 'Laptops', type: 'hardware', location: 'Berlin office', ownerId: null, technicalOwnerId: null },
+    { name: 'Payroll export', type: 'information', location: '', ownerId: null, technicalOwnerId: null },
   ],
   suppliers: [
     { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: null, nextReviewOn: '2027-06-01' },
@@ -65,10 +65,6 @@ describe('the scope draft', () => {
     expect(draft('de', {})).toContain('Stand 16.12.2026:\n- Informationen: 2\n- Software: 1\n- Hardware: 1');
   });
 
-  it('never shows a server’s address, which is an IP address or hostname', () => {
-    expect(draft('en', {})).not.toContain('10.0.0.4');
-  });
-
   it('says nothing is excluded only when the Member said so', () => {
     expect(draft('en', { answers: { ...answers, hasExclusions: false } })).toContain(
       'Nothing within the legal entities and sites above is left out of the ISMS.',
@@ -78,6 +74,8 @@ describe('the scope draft', () => {
     );
     const unanswered = draft('en', { answers: { ...answers, hasExclusions: undefined, exclusions: [] } });
     expect(unanswered).toContain('[[TODO: whether anything is left out of the ISMS, and why]]');
+    const yesButNone = draft('de', { answers: { ...answers, hasExclusions: true, exclusions: [] } });
+    expect(yesButNone).toContain('[[TODO: was vom ISMS ausgenommen ist, und warum]]');
   });
 
   it('marks an exclusion without a reason', () => {

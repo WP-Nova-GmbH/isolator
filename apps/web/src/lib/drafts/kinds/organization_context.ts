@@ -37,6 +37,7 @@ const wording = {
       `Climate change is not a relevant issue for ${organization}.`,
     climateWhyMissing: 'why',
     climateMissing: 'whether climate change is a relevant issue, and why',
+    climateWhetherMissing: 'whether climate change is a relevant issue',
   },
   de: {
     title: de.context,
@@ -64,6 +65,7 @@ const wording = {
       `Der ${de.climateChange} ist für ${organization} kein relevantes Thema.`,
     climateWhyMissing: 'warum',
     climateMissing: `ob der ${de.climateChange} ein relevantes Thema ist, und warum`,
+    climateWhetherMissing: `ob der ${de.climateChange} ein relevantes Thema ist`,
   },
 };
 
@@ -88,11 +90,14 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   ].filter((fact): fact is string => fact !== null);
 
   const relevant = yesNo(answers, 'climate');
-  const why = text(answers, 'climateWhy') ?? gap(w.climateWhyMissing);
+  const why = text(answers, 'climateWhy');
+  // A reason given without the yes or no is kept: the gap asks only for the yes or no.
   const climate =
     relevant === undefined
-      ? [gap(w.climateMissing)]
-      : [relevant ? w.climateRelevant(organization) : w.climateNotRelevant(organization), why];
+      ? why
+        ? [gap(w.climateWhetherMissing), why]
+        : [gap(w.climateMissing)]
+      : [relevant ? w.climateRelevant(organization) : w.climateNotRelevant(organization), why ?? gap(w.climateWhyMissing)];
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],

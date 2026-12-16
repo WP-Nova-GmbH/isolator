@@ -80,8 +80,8 @@ const wording = {
     notStarted: 'noch nicht begonnen',
     nextAssessment: (on: string) => `nächste ${de.riskAssessment} fällig am ${on}`,
     controlsApply: (applicable: number, total: number) => `${applicable} von ${total} ${de.controls} sind anwendbar`,
-    documentsKept: (total: number, inForce: number) => `${total} Dokumente, davon ${inForce} in Kraft`,
-    documentTitles: (titles: string) => `Dokumente: ${titles}`,
+    documentsKept: (total: number, inForce: number) => `${total} ${de.documents}, davon ${inForce} in Kraft`,
+    documentTitles: (titles: string) => `${de.documents}: ${titles}`,
     business: `${de.businessProcesses}, mit denen das ${de.isms} zusammenwirkt`,
     businessMissing: `${de.businessProcesses}, mit denen das ${de.isms} zusammenwirkt`,
   },
@@ -103,7 +103,7 @@ function status(id: ProcessId, records: DraftRecords, language: Language): strin
         : w.notStarted;
     case 'documents':
       return records.documents.length
-        ? w.documentsKept(records.documents.length, records.documents.filter((document) => document.inForce).length)
+        ? w.documentsKept(records.documents.length, records.documents.filter((document) => document.versionInForce !== null).length)
         : w.notStarted;
     case 'audit':
     case 'review': {

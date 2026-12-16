@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blocks, bullets, compose, heading } from './format';
 import { lines, prefilledAnswers, rows, text, yesNo } from './answers';
-import { emptyRecords } from './records';
+import { emptyRecords } from './kinds/fixture';
 
 describe('the layout', () => {
   it('numbers headings and lists with a dash', () => {
@@ -44,6 +44,12 @@ describe('reading answers', () => {
   it('drops table rows left entirely empty, and trims cells', () => {
     expect(rows({ a: [{ x: ' 1 ', y: '' }, { x: ' ', y: '' }] }, 'a')).toEqual([{ x: '1', y: '' }]);
     expect(rows({ a: 'not a table' }, 'a')).toEqual([]);
+  });
+
+  it('drops a suggested row the Member emptied, whose suggestion is no cell', () => {
+    expect(rows({ a: [{ suggested: 'risks', x: ' ', y: '' }, { suggested: 'risks', x: 'kept' }] }, 'a')).toEqual([
+      { suggested: 'risks', x: 'kept' },
+    ]);
   });
 
   it('reads yes and no, and nothing else', () => {

@@ -7,6 +7,7 @@ import type { Member, Role } from '@/lib/members';
 import type { Nonconformity } from '@/lib/nonconformities';
 import {
   currentScore,
+  residualScore,
   type ApiTask,
   type Risk,
   type RiskAssessmentList,
@@ -48,28 +49,6 @@ export interface LoadedRecords {
 export interface AppRecords {
   organizationName: string;
   members: readonly Pick<Member, 'id' | 'name' | 'role'>[];
-}
-
-/** Records with nothing in them: a new Organization, or what a template didn't ask for. */
-export function emptyRecords(organizationName = ''): DraftRecords {
-  return {
-    organizationName,
-    members: [],
-    assets: [],
-    suppliers: [],
-    soa: [],
-    risks: [],
-    riskCriteria: null,
-    nonconformities: [],
-    incidents: [],
-    nextRiskAssessment: null,
-    riskAssessments: [],
-    documents: [],
-    tasks: [],
-    evidence: [],
-    supplierReviews: [],
-    scans: [],
-  };
 }
 
 const byText = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
@@ -125,20 +104,14 @@ function scansOf(assets: readonly Asset[]): DraftScan[] {
 }
 
 function shapeRisk(risk: Risk, threshold: number | null): DraftRisk {
-  const score = risk.likelihood * risk.impact;
-  const residualScore =
-    risk.residualLikelihood !== null && risk.residualImpact !== null
-      ? risk.residualLikelihood * risk.residualImpact
-      : null;
+  const residual = residualScore(risk);
   const current = currentScore(risk);
   return {
     ref: risk.ref,
     title: risk.title,
     ownerId: risk.ownerId,
-    score,
-    band: riskBand(score),
-    residualScore,
-    residualBand: residualScore === null ? null : riskBand(residualScore),
+    band: riskBand(risk.likelihood * risk.impact),
+    residualBand: residual && riskBand(residual.likelihood * residual.impact),
     treatment: risk.treatment,
     aboveThreshold: threshold !== null && current.likelihood * current.impact > threshold,
     confirmed: risk.confirmation !== null,
@@ -157,11 +130,10 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
       .sort((a, b) => byText(a.name, b.name)),
     assets: (loaded.assets ?? [])
       .filter((asset) => asset.retiredAt === null)
-      .map(({ name, type, location, address, ownerId, technicalOwnerId }) => ({
+      .map(({ name, type, location, ownerId, technicalOwnerId }) => ({
         name,
         type,
         location,
-        address,
         ownerId,
         technicalOwnerId,
       }))
@@ -215,7 +187,10 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
       }))
       .sort((a, b) => byText(a.ref, b.ref)),
     nextRiskAssessment: loaded.riskAssessments?.nextDue ?? null,
-    riskAssessments: (loaded.riskAssessments?.assessments ?? [])
+    // The API lists the newest first. Reversed, the date sort keeps that order for a tie, so the
+    // later of two completed on the same day comes last, and the titles of reviews are all alike.
+    riskAssessments: [...(loaded.riskAssessments?.assessments ?? [])]
+      .reverse()
       .map(({ title, date, completed, risks, aboveThreshold }) => ({
         title,
         date,
@@ -223,16 +198,16 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
         risks,
         aboveThreshold,
       }))
-      .sort((a, b) => a.date.localeCompare(b.date) || byText(a.title, b.title)),
+      .sort((a, b) => a.date.localeCompare(b.date)),
     documents: (loaded.documents ?? [])
       .filter((document) => document.withdrawnAt === null)
       .map(({ title, kind, ownerId, version, versionInForce, lastConfirmedAt, datedOn }) => ({
         title,
         kind,
         ownerId,
-        inForce: versionInForce !== null,
         versionInForce,
-        confirmedOn: versionInForce !== null ? dayOf(lastConfirmedAt) : null,
+        // Null while no version is in force, as the API sets both from that version.
+        confirmedOn: dayOf(lastConfirmedAt),
         // The list dates the latest version, which may be a newer draft than the one in force.
         datedOn: versionInForce === null || version === versionInForce ? datedOn : null,
       }))
@@ -246,7 +221,6 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
     supplierReviews: (loaded.reviewedSuppliers ?? [])
       .flatMap((supplier) =>
         supplier.reviews.map(({ reviewedOn, outcome }) => ({
-          supplierRef: supplier.ref,
           supplier: supplier.name,
           reviewedOn,
           outcome,
@@ -285,7 +259,7 @@ export function personalDataSuppliersOf(records: DraftRecords): DraftSupplier[] 
  */
 export function documentOf(records: DraftRecords, kind: DocumentKind): DraftDocument | undefined {
   const ofKind = records.documents.filter((document) => document.kind === kind);
-  return ofKind.find((document) => document.inForce) ?? ofKind[0];
+  return ofKind.find((document) => document.versionInForce !== null) ?? ofKind[0];
 }
 
 const ROLES: readonly Role[] = ['administrator', 'editor', 'reviewer', 'auditor'];
@@ -374,15 +348,6 @@ export function policyInForce(
   return policy
     ? { title: policy.title, version: policy.versionInForce!, confirmedOn: policy.confirmedOn }
     : undefined;
-}
-
-/** The Tasks of one record, such as a Nonconformity's corrective actions. */
-export function tasksFor(
-  records: DraftRecords,
-  kind: NonNullable<DraftTask['belongsTo']>['kind'],
-  ref: string,
-): DraftTask[] {
-  return records.tasks.filter((task) => task.belongsTo?.kind === kind && task.belongsTo.ref === ref);
 }
 
 /**

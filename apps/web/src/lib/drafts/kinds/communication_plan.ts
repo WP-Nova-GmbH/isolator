@@ -20,7 +20,7 @@ const SUGGESTED = {
     who: { en: 'The Nonconformity’s owner', de: `Die für die ${de.nonconformity} verantwortliche Person` },
   },
   risks: {
-    what: { en: 'Results of risk reviews', de: `Ergebnisse der ${de.riskAssessments}` },
+    what: { en: 'Results of Risk assessments', de: `Ergebnisse der ${de.riskAssessments}` },
     who: { en: 'The risk owners', de: `Die ${de.riskOwner}` },
   },
   policy: {
@@ -61,7 +61,7 @@ const wording = {
     },
     communicationMissing: 'what is communicated about information security, when, with whom, how and by whom',
     owners: 'Owners in Isolator',
-    ownersText: (asOf: string) => `The owners this plan names, as of ${asOf}:`,
+    ownersText: (asOf: string) => `The owners of risks, Incidents and Nonconformities, as of ${asOf}:`,
     risks: 'Risks',
     incidents: 'Open Incidents',
     nonconformities: 'Open Nonconformities',
@@ -82,7 +82,7 @@ const wording = {
     },
     communicationMissing: 'was zur Informationssicherheit kommuniziert wird, wann, mit wem, wie und durch wen',
     owners: 'Verantwortliche in Isolator',
-    ownersText: (asOf: string) => `Die Verantwortlichen, die dieser Plan nennt, Stand ${asOf}:`,
+    ownersText: (asOf: string) => `Die Verantwortlichen für ${de.risks}, ${de.incidents} und ${de.nonconformities}, Stand ${asOf}:`,
     risks: de.risks,
     incidents: `Offene ${de.incidents}`,
     nonconformities: `Offene ${de.nonconformities}`,
@@ -110,9 +110,7 @@ function owners(w: (typeof wording)[Language], records: DraftRecords, asOf: stri
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const plan = rows(answers, 'plan')
-    .filter((row) => FIELDS.some((id) => row[id]))
-    .map((row) => suggestedInLanguage(row, SUGGESTED, language));
+  const plan = rows(answers, 'plan').map((row) => suggestedInLanguage(row, SUGGESTED, language));
   const named = owners(w, records, date(language, today));
 
   return compose([

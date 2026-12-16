@@ -5,7 +5,7 @@ import { statusLabels, type ImplementationStatus } from '@/lib/soa';
 import { reviewOutcomeLabels, type SupplierReviewOutcome } from '@/lib/suppliers';
 import type { OwnedKind } from './records';
 import { de } from './terms';
-import type { ChoiceOption, Wording } from './types';
+import type { ChoiceOption, Language, Wording } from './types';
 
 // Choices and wording several kinds share.
 
@@ -62,6 +62,19 @@ export const ROLE_RIGHTS: Record<Role, Wording> = {
   },
   auditor: { en: roleDescriptions.auditor, de: 'Liest alles, ändert nichts und ist für nichts verantwortlich.' },
 };
+
+const RIGHTS: Wording = { en: 'Rights', de: 'Rechte' };
+
+/** Each Role that has Members, with their names and what the Role may do in Isolator. */
+export function roleRightsLines(
+  byRole: readonly { role: Role; members: readonly { name: string }[] }[],
+  language: Language,
+): string[] {
+  return byRole.flatMap(({ role, members }) => [
+    `- ${roleLabels[role]}: ${members.map((member) => member.name).join(', ')}`,
+    `  ${RIGHTS[language]}: ${ROLE_RIGHTS[role][language]}`,
+  ]);
+}
 
 /** How far a control is implemented, as the SoA says it. */
 export const IMPLEMENTATION_STATUSES: Record<ImplementationStatus, Wording> = {

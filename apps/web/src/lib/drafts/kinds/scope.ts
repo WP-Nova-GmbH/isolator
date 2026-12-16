@@ -33,6 +33,7 @@ const wording = {
     exclusions: 'Exclusions',
     noExclusions: 'Nothing within the legal entities and sites above is left out of the ISMS.',
     exclusionsMissing: 'whether anything is left out of the ISMS, and why',
+    whatIsExcluded: 'what is left out of the ISMS, and why',
     exclusion: { label: 'Exclusion', missing: 'what is left out' },
     reason: { label: 'Reason', missing: 'why it is left out' },
   },
@@ -60,6 +61,7 @@ const wording = {
     exclusions: de.exclusions,
     noExclusions: `Nichts von dem, was oben unter „${de.legalEntities}“ und „${de.sites}“ steht, ist vom ${de.isms} ausgenommen.`,
     exclusionsMissing: `ob etwas vom ${de.isms} ausgenommen ist, und warum`,
+    whatIsExcluded: `was vom ${de.isms} ausgenommen ist, und warum`,
     exclusion: { label: de.exclusion, missing: 'was ausgenommen ist' },
     reason: { label: de.reason, missing: 'warum es ausgenommen ist' },
   },
@@ -92,7 +94,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
             { id: 'exclusion', ...w.exclusion },
             { id: 'reason', ...w.reason },
           ])
-        : [gap(w.exclusionsMissing)];
+        : [gap(leftOut ? w.whatIsExcluded : w.exclusionsMissing)];
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],

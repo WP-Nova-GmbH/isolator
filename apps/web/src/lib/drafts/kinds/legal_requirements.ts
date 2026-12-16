@@ -47,7 +47,7 @@ const wording = {
     soaDoesNotApply: `In der ${de.soa} ist die ${de.control} ${CONTROL} als nicht anwendbar markiert.`,
     soaMissing: `ob die ${de.control} ${CONTROL} in der ${de.soa} anwendbar ist`,
     laws: de.laws,
-    lawsMissing: 'welche Gesetze und Vorschriften gelten',
+    lawsMissing: `welche ${de.laws} gelten`,
     personalDataHint: (names: string) =>
       suggestion(
         'de',

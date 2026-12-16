@@ -83,9 +83,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
   const roles = Object.fromEntries(suggestedRoles(records).map(({ id, role }) => [id, { role }]));
-  const time = rows(answers, 'time')
-    .filter((row) => row.role || row.person || row.time)
-    .map((row) => suggestedInLanguage(row, roles, language));
+  const time = rows(answers, 'time').map((row) => suggestedInLanguage(row, roles, language));
   const byRole = membersByRole(records);
 
   return compose([

@@ -1,8 +1,7 @@
 import { countGaps } from '@isolator/document-kinds';
 import { describe, expect, it } from 'vitest';
-import { emptyRecords } from '../records';
 import type { Answers, Question, Row } from '../types';
-import { draft, records, today } from './fixture';
+import { draft, emptyRecords, records, today } from './fixture';
 import { processOverview } from './process_overview';
 
 const owners = processOverview.questions.find((question) => question.id === 'owners') as Question;

@@ -42,7 +42,10 @@ export function choice(
   return options.find((option) => option.value === value);
 }
 
-/** The rows of a table, cells trimmed. A row left entirely empty is dropped. */
+/**
+ * The rows of a table, cells trimmed. A row left entirely empty is dropped, a suggested one too:
+ * its `suggested` key names the suggestion and is no cell.
+ */
 export function rows(answers: Answers, id: string): Row[] {
   const value = answers[id];
   if (!Array.isArray(value)) return [];
@@ -53,7 +56,7 @@ export function rows(answers: Answers, id: string): Row[] {
         Object.entries(row).map(([key, cell]) => [key, typeof cell === 'string' ? cell.trim() : '']),
       ),
     )
-    .filter((row) => Object.values(row).some(Boolean));
+    .filter((row) => Object.entries(row).some(([key, cell]) => key !== 'suggested' && cell));
 }
 
 /**

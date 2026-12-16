@@ -12,16 +12,16 @@ import {
   criticalSuppliersOf,
   documentOf,
   documentsByDate,
-  emptyRecords,
   membersByRole,
+  ownedKinds,
   ownershipOf,
   personalDataSuppliersOf,
   policyInForce,
   shapeRecords,
   sitesOf,
-  tasksFor,
   unownedOf,
 } from './records';
+import { emptyRecords } from './kinds/fixture';
 
 const app = {
   organizationName: ' Acme GmbH ',
@@ -84,7 +84,7 @@ describe('shaping records for a draft', () => {
   const records = shapeRecords(
     {
       assets: [
-        asset('Web shop', { location: 'AWS eu-central-1' }),
+        asset('Web shop', { location: 'AWS eu-central-1', address: '10.0.0.4' }),
         asset('Laptops', { type: 'hardware', location: 'Berlin office' }),
         asset('Old server', { location: 'Basement', retiredAt: '2026-01-01' }),
         asset('CRM', { location: 'Berlin office ' }),
@@ -109,9 +109,13 @@ describe('shaping records for a draft', () => {
 
   it('keeps only active records, sorted', () => {
     expect(records.assets.map((entry) => entry.name)).toEqual(['CRM', 'Laptops', 'Web shop']);
+    // A server's address, an IP address or hostname, never reaches a draft.
+    expect(records.assets[2]).toEqual({
+      name: 'Web shop', type: 'software', location: 'AWS eu-central-1', ownerId: null, technicalOwnerId: null,
+    });
     expect(records.suppliers.map((entry) => entry.name)).toEqual(['AWS', 'Personio']);
     expect(records.documents).toEqual([
-      { title: 'Scope of the ISMS', kind: 'scope', ownerId: 'm1', inForce: true, versionInForce: 1, confirmedOn: null, datedOn: null },
+      { title: 'Scope of the ISMS', kind: 'scope', ownerId: 'm1', versionInForce: 1, confirmedOn: null, datedOn: null },
     ]);
     expect(records.soa).toEqual([
       { ref: 'A.5.2', applicable: false, status: 'implemented', ownerId: null },
@@ -136,14 +140,18 @@ describe('shaping records for a draft', () => {
   });
 
   it('gives empty records, not errors, when nothing was loaded', () => {
-    expect(shapeRecords({}, { organizationName: '', members: [] })).toEqual(emptyRecords());
+    expect(shapeRecords({}, { organizationName: '', members: [] })).toEqual({
+      organizationName: '', members: [], assets: [], suppliers: [], soa: [], risks: [], riskCriteria: null,
+      nonconformities: [], incidents: [], nextRiskAssessment: null, riskAssessments: [], documents: [], tasks: [],
+      evidence: [], supplierReviews: [], scans: [],
+    });
     expect(sitesOf(emptyRecords())).toEqual([]);
     expect(assetCountsOf(emptyRecords())).toEqual([]);
   });
 });
 
 describe('risks in a draft', () => {
-  it('bands each score with riskBand(), at every limit', () => {
+  it('bands each rating with riskBand(), at every limit', () => {
     const scores = [
       ['R-01', 2, 2],
       ['R-02', 1, 5],
@@ -156,14 +164,8 @@ describe('risks in a draft', () => {
       { risks: scores.map(([ref, likelihood, impact]) => risk(ref, likelihood, impact)), riskCriteria: criteria(8) },
       app,
     );
-    expect(risks.map(({ score, band }) => [score, band])).toEqual([
-      [4, 'low'],
-      [5, 'medium'],
-      [9, 'medium'],
-      [10, 'high'],
-      [16, 'high'],
-      [20, 'critical'],
-    ]);
+    // Likelihood × impact: 4, 5, 9, 10, 16 and 20.
+    expect(risks.map(({ band }) => band)).toEqual(['low', 'medium', 'medium', 'high', 'high', 'critical']);
   });
 
   it('counts a risk above the threshold by its rating after treatment, and not at the threshold', () => {
@@ -183,7 +185,8 @@ describe('risks in a draft', () => {
       ['R-02', true],
       ['R-03', false],
     ]);
-    expect(risks[2]).toMatchObject({ residualScore: 6, residualBand: 'medium', treatment: 'mitigate' });
+    expect(risks[2]).toMatchObject({ band: 'high', residualBand: 'medium', treatment: 'mitigate' });
+    expect(risks[0].residualBand).toBeNull();
   });
 
   it('keeps open risks only, sorted by ref, with whether they are confirmed', () => {
@@ -338,6 +341,11 @@ describe('Incidents and Nonconformities in a draft', () => {
       }),
     ]);
   });
+
+  it('names assets among what a Member owns, as technical owner only too', () => {
+    const records = shapeRecords({ assets: [asset('Laptops', { technicalOwnerId: 'm2' })] }, app);
+    expect(ownershipOf(records).map(ownedKinds)).toEqual([['assets']]);
+  });
 });
 
 describe('the policy in force', () => {
@@ -400,15 +408,6 @@ describe('Tasks in a draft', () => {
       { title: 'Sign the DPA', ownerId: null, dueOn: null, state: 'proposed', doneOn: null, belongsTo: null },
     ]);
   });
-
-  it('gives the Tasks of one Nonconformity or risk', () => {
-    expect(tasksFor(records, 'nonconformity', 'NC-001').map((entry) => entry.title)).toEqual([
-      'Write a backup plan',
-      'Test the restore',
-    ]);
-    expect(tasksFor(records, 'risk', 'R-02').map((entry) => entry.title)).toEqual(['Encrypt laptops']);
-    expect(tasksFor(records, 'risk', 'R-09')).toEqual([]);
-  });
 });
 
 describe('Supplier reviews in a draft', () => {
@@ -426,10 +425,10 @@ describe('Supplier reviews in a draft', () => {
       app,
     );
     expect(records.supplierReviews).toEqual([
-      { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2025-09-10', outcome: 'no_concerns' },
-      { supplierRef: 'S-03', supplier: 'Old host', reviewedOn: '2026-02-01', outcome: 'stop_using' },
-      { supplierRef: 'S-02', supplier: 'Personio', reviewedOn: '2026-06-01', outcome: 'no_concerns' },
-      { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
+      { supplier: 'AWS', reviewedOn: '2025-09-10', outcome: 'no_concerns' },
+      { supplier: 'Old host', reviewedOn: '2026-02-01', outcome: 'stop_using' },
+      { supplier: 'Personio', reviewedOn: '2026-06-01', outcome: 'no_concerns' },
+      { supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
     ]);
   });
 });
@@ -484,6 +483,23 @@ describe('Evidence, scans and Risk assessments in a draft', () => {
       { title: 'Risk assessment 2025', date: '2025-11-20', completed: true, risks: 4, aboveThreshold: 1 },
       { title: 'Risk assessment 2026', date: '2026-12-01', completed: false, risks: 3, aboveThreshold: 2 },
     ]);
+  });
+
+  it('puts the later of two completed on the same day last, as the API lists the newest first', () => {
+    const row = { date: '2026-12-10', completed: true, risks: 5, completedBy: 'Anna Weber' };
+    const { riskAssessments } = shapeRecords(
+      {
+        riskAssessments: {
+          assessments: [
+            { ...row, id: 'new', title: 'Yearly review', aboveThreshold: 0 },
+            { ...row, id: 'old', title: 'Yearly review', aboveThreshold: 3 },
+          ],
+          nextDue: null,
+        },
+      },
+      { organizationName: '', members: [] },
+    );
+    expect(riskAssessments.map(({ aboveThreshold }) => aboveThreshold)).toEqual([3, 0]);
   });
 });
 

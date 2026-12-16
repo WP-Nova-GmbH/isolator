@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { records, today } from './kinds/fixture';
+import { emptyRecords, records, today } from './kinds/fixture';
 import { defaultPeriod, inPeriod, isOverdue, periodFigures } from './period';
 import type { DraftScan, DraftTask } from './types';
-import { emptyRecords } from './records';
 
 describe('the default period', () => {
   it('runs from the same day a year ago through today', () => {
@@ -143,16 +142,17 @@ describe('scans that don’t show all is well', () => {
     scan('Passes', {}),
     scan('Not run', { notRun: 3 }),
     scan('Awaited', { lastScanOn: null }),
+    scan('Two days old', { lastScanOn: '2026-12-14' }),
     scan('Three days old', { lastScanOn: '2026-12-13' }),
-    scan('Four days old', { lastScanOn: '2026-12-12' }),
   ];
   const { asOfToday } = periodFigures({ ...emptyRecords(), scans }, defaultPeriod(today), today);
 
-  it('are those with checks that couldn’t run, a first scan awaited, or a last scan over three days old', () => {
+  it('are those with checks that couldn’t run, a first scan awaited, or a last scan three days old or more', () => {
     expect(asOfToday.failingChecks).toBe(0);
     expect(asOfToday.scansNotRun.map(({ asset }) => asset)).toEqual(['Not run']);
     expect(asOfToday.scansAwaited.map(({ asset }) => asset)).toEqual(['Awaited']);
-    expect(asOfToday.scansOverdue.map(({ asset }) => asset)).toEqual(['Four days old']);
+    // Like the asset page, which calls a scan overdue after 72 hours.
+    expect(asOfToday.scansOverdue.map(({ asset }) => asset)).toEqual(['Three days old']);
   });
 });
 

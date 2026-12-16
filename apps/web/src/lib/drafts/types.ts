@@ -30,7 +30,6 @@ export interface DraftAsset {
   type: AssetType;
   /** Free text, such as "Berlin office" or "AWS eu-central-1". Empty when nobody entered one. */
   location: string;
-  address: string;
   /** The business owner's Member id, or null while unassigned. */
   ownerId: string | null;
   technicalOwnerId: string | null;
@@ -100,7 +99,6 @@ export interface DraftEvidence {
 }
 
 export interface DraftSupplierReview {
-  supplierRef: string;
   supplier: string;
   reviewedOn: string;
   outcome: SupplierReviewOutcome;
@@ -132,11 +130,9 @@ export interface DraftRisk {
   ref: string;
   title: string;
   ownerId: string;
-  /** Likelihood × impact before treatment, and its band from riskBand(). */
-  score: number;
+  /** The band from riskBand() of likelihood × impact before treatment. */
   band: RiskBand;
   /** After treatment, once rated. */
-  residualScore: number | null;
   residualBand: RiskBand | null;
   treatment: RiskTreatment | null;
   /**
@@ -160,8 +156,6 @@ export interface DraftDocument {
   title: string;
   kind: DocumentKind;
   ownerId: string;
-  /** Has a confirmed version in force. */
-  inForce: boolean;
   /** The version in force, and the day it was confirmed (yyyy-mm-dd). Null while none is. */
   versionInForce: number | null;
   confirmedOn: string | null;
@@ -197,7 +191,7 @@ export interface DraftRecords {
   /** Every Task, of any state, by due date. */
   tasks: readonly DraftTask[];
   evidence: readonly DraftEvidence[];
-  /** Of active Suppliers, oldest first. */
+  /** Of every Supplier, active or ended, oldest first. */
   supplierReviews: readonly DraftSupplierReview[];
   /** Come with the assets. */
   scans: readonly DraftScan[];
@@ -208,15 +202,15 @@ export type RecordSource =
   | 'assets'
   | 'suppliers'
   | 'soa'
+  /** With the risk criteria, which decide whether a risk is above the acceptance threshold. */
   | 'risks'
-  | 'riskCriteria'
   | 'riskAssessments'
   | 'nonconformities'
   | 'incidents'
   | 'documents'
   | 'tasks'
   | 'evidence'
-  /** With the Suppliers they belong to: one request for the list, then one per active Supplier. */
+  /** The reviews come with the Suppliers list: one request for active Suppliers, one for ended. */
   | 'supplierReviews';
 
 /** A table row: a value per column id. A Member column holds the Member's id. */

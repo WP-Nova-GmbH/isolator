@@ -40,7 +40,12 @@ describe('the organizational context draft', () => {
   it('states that climate change isn’t relevant only when the Member said so, and asks why', () => {
     const no = draft(organizationContext, 'en', { ...answers, climate: false, climateWhy: '' });
     expect(no).toContain('Climate change is not a relevant issue for Acme GmbH.\n[[TODO: why]]');
-    const unanswered = draft(organizationContext, 'de', { ...answers, climate: undefined });
+    const unanswered = draft(organizationContext, 'de', { ...answers, climate: undefined, climateWhy: '' });
     expect(unanswered).toContain('[[TODO: ob der Klimawandel ein relevantes Thema ist, und warum]]');
+  });
+
+  it('keeps a reason given without the yes or no, and asks only for that', () => {
+    const content = draft(organizationContext, 'en', { climateWhy: 'Our server room is in a flood zone.' });
+    expect(content).toContain('[[TODO: whether climate change is a relevant issue]]\nOur server room is in a flood zone.');
   });
 });

@@ -48,4 +48,11 @@ describe('the interested parties draft', () => {
       'None of these parties has requirements related to climate change.',
     );
   });
+
+  it('keeps climate requirements named without the yes or no', () => {
+    const content = draft(interestedParties, 'en', { climateWhich: 'Our bank asks for a CO2 report.' });
+    expect(content).toContain(
+      '[[TODO: whether any party has climate-related requirements]]\nOur bank asks for a CO2 report.',
+    );
+  });
 });

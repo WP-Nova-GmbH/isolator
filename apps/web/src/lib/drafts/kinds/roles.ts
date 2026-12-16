@@ -1,8 +1,7 @@
-import { roleLabels } from '@/lib/members';
 import { lines, memberName, rows, text } from '../answers';
 import { blocks, bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
-import { ROLE_RIGHTS } from '../options';
+import { roleRightsLines } from '../options';
 import { membersByRole, ownershipOf, unownedOf } from '../records';
 import { de } from '../terms';
 import type { DraftInput, DraftRecords, DraftTemplate, Language } from '../types';
@@ -43,7 +42,6 @@ const wording = {
     deputiesMissing: 'the deputies for these roles, or that there are none',
     isolator: 'Roles in Isolator',
     isolatorText: (asOf: string) => `As of ${asOf}:`,
-    rightsLabel: 'Rights',
     isolatorMissing: 'who works on the ISMS in Isolator',
     owners: 'Owners',
     ownersText: (asOf: string) => `From the records in Isolator, as of ${asOf}:`,
@@ -80,7 +78,7 @@ const wording = {
     reporterMissing: `wer an die ${de.management} berichtet`,
     duties: suggestion(
       'de',
-      `Wer die ${de.role} „${de.securityOfficer}“ innehat, führt das ${de.isms} im laufenden Betrieb: ${de.riskAssessment}, ${de.soa}, ${de.documents} und interne ${de.audits}. Wer an die ${de.management} berichtet, informiert sie bei jeder ${de.managementReview} und sobald etwas Wesentliches geschieht darüber, wie gut das ${de.isms} funktioniert.`,
+      `Wer die ${de.role} „${de.securityOfficer}“ innehat, führt das ${de.isms} im laufenden Betrieb: ${de.riskAssessment}, ${de.soa}, ${de.documents} und interne ${de.audits}. Wer an die ${de.management} berichtet, informiert sie darüber, wie gut das ${de.isms} funktioniert: bei jeder ${de.managementReview} und sobald etwas Wesentliches geschieht.`,
     ),
     deputies: `${de.deputies}:`,
     deputyLabel: de.deputy,
@@ -89,7 +87,6 @@ const wording = {
     deputiesMissing: `wer diese ${de.rolesShort} vertritt, oder dass es keine ${de.deputy} gibt`,
     isolator: `${de.rolesShort} in Isolator`,
     isolatorText: (asOf: string) => `Stand ${asOf}:`,
-    rightsLabel: 'Rechte',
     isolatorMissing: `wer in Isolator am ${de.isms} arbeitet`,
     owners: 'Verantwortliche',
     ownersText: (asOf: string) => `Aus den Aufzeichnungen in Isolator, Stand ${asOf}:`,
@@ -182,10 +179,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
       ...(byRole.length
         ? [
             w.isolatorText(asOf),
-            ...byRole.flatMap(({ role, members }) => [
-              `- ${roleLabels[role]}: ${members.map((member) => member.name).join(', ')}`,
-              `  ${w.rightsLabel}: ${ROLE_RIGHTS[role][language]}`,
-            ]),
+            ...roleRightsLines(byRole, language),
           ]
         : [gap(w.isolatorMissing)]),
     ],
