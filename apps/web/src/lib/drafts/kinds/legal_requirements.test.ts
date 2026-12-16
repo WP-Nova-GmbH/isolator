@@ -24,7 +24,9 @@ describe('the legal requirements draft', () => {
   it('writes who keeps it current and how often, in the draft’s language', () => {
     expect(draft(legalRequirements, 'en', answers)).toContain('Ben Krause keeps this list current. It is reviewed once a year');
     expect(draft(legalRequirements, 'de', answers)).toContain('Ben Krause hält diese Liste aktuell. Sie wird jährlich geprüft');
-    expect(draft(legalRequirements, 'en', {})).toContain('[[TODO: who]] keeps this list current. It is reviewed [[TODO: how often]],');
+    expect(draft(legalRequirements, 'en', {})).toContain(
+      '[[TODO: who]] keeps this list current. It is reviewed [[TODO: how often]].\nSuggestion, keep or delete: it is also reviewed whenever',
+    );
   });
 
   it('names no law the Member didn’t enter, and only suggests data protection law', () => {

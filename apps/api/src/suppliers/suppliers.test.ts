@@ -224,6 +224,26 @@ describe('reviews', () => {
       'Last review raised concerns',
     );
   });
+
+  it('show on the Suppliers list by date and outcome, newest first, for ended Suppliers too', async () => {
+    const org = await organization();
+    const { ref } = await suppliers.create(org.owner, input(org.owner.id));
+    const other = await suppliers.create(org.owner, input(org.owner.id, { name: 'Other' }));
+    await suppliers.addReview(org.owner, ref, { ...review, reviewedOn: '2025-06-01', outcome: 'concerns' });
+    await suppliers.addReview(org.owner, ref, { ...review, reviewedOn: '2026-02-01' });
+    await suppliers.addReview(org.owner, other.ref, { ...review, outcome: 'stop_using' });
+
+    const [listed] = await suppliers.list(org.id);
+    expect(listed).toMatchObject({ ref });
+    expect(listed.reviews).toEqual([
+      { reviewedOn: '2026-02-01', outcome: 'no_concerns' },
+      { reviewedOn: '2025-06-01', outcome: 'concerns' },
+    ]);
+
+    await suppliers.end(org.owner, other.ref, 'Moved');
+    const [ended] = await suppliers.list(org.id, 'ended');
+    expect(ended.reviews).toEqual([{ reviewedOn: review.reviewedOn, outcome: 'stop_using' }]);
+  });
 });
 
 describe('files', () => {

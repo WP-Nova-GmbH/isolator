@@ -1,9 +1,10 @@
+import { STALE_SCAN_DAYS } from '@/lib/assets';
 import type { SupplierReviewOutcome } from '@/lib/suppliers';
 import { date } from './format';
 import { IMPLEMENTATION_STATUSES, REVIEW_OUTCOMES, RISK_BANDS } from './options';
-import type { PeriodFigures } from './period';
+import { isOverdue, type PeriodFigures } from './period';
 import { de } from './terms';
-import type { DraftNonconformity, DraftRecords, DraftTask, Language } from './types';
+import type { DraftNonconformity, DraftRecords, DraftScan, DraftTask, Language } from './types';
 
 // The figures of a period as the performance report and the management review write them: one
 // line per figure, its count first, then what it counts. A figure with nothing to count says 0.
@@ -36,6 +37,10 @@ const wording = {
     applicable: 'Applicable controls',
     notApplicable: 'Controls not applicable',
     failing: 'Failing checks in scans',
+    notRun: 'Checks in scans that couldn’t run',
+    awaited: 'Scanned assets with no scan yet',
+    scansOverdue: (days: number) => `Scans older than ${days} days`,
+    lastScan: (day: string) => `last scan on ${day}`,
     noScans: 'Scans: no server or repository is scanned in Isolator',
   },
   de: {
@@ -50,7 +55,7 @@ const wording = {
     quoted: (title: string) => `„${title}“`,
     on: (day: string) => `am ${day}`,
     risks: `Offene ${de.risks}`,
-    risksBasis: `${de.risks} zählen mit ihrer Bewertung nach der Behandlung, soweit eine vorliegt.`,
+    risksBasis: `${de.risks} zählen mit ihrer ${de.rating} nach der ${de.treatment}, soweit eine vorliegt.`,
     aboveThreshold: (threshold: number | undefined) =>
       threshold === undefined
         ? `${de.risks} über der ${de.acceptanceThreshold}`
@@ -67,9 +72,15 @@ const wording = {
     applicable: `Anwendbare ${de.controls}`,
     notApplicable: `Nicht anwendbare ${de.controls}`,
     failing: 'Fehlgeschlagene Prüfungen in Scans',
+    notRun: 'Prüfungen in Scans, die nicht laufen konnten',
+    awaited: `Gescannte ${de.assets} noch ohne Scan`,
+    scansOverdue: (days: number) => `Scans, die älter als ${days} Tage sind`,
+    lastScan: (day: string) => `letzter Scan am ${day}`,
     noScans: 'Scans: In Isolator wird kein Server und kein Repository gescannt',
   },
 };
+
+type Words = (typeof wording)[Language];
 
 /** "Incidents closed: 2 (INC-001, INC-002)", or "Incidents closed: 0": for short items, such as refs. */
 function count(label: string, items: readonly string[], counted = items.length): string {
@@ -144,13 +155,40 @@ export function asOfTodayLines(language: Language, records: DraftRecords, { asOf
     ),
     count(w.applicable, byStatus, asOfToday.controls.applicable),
     count(w.notApplicable, [], asOfToday.controls.notApplicable),
-    asOfToday.scans.length
-      ? count(
-          w.failing,
-          asOfToday.scans.filter((scan) => scan.failing > 0).map((scan) => `${scan.asset}: ${scan.failing}`),
-          asOfToday.failingChecks,
-        )
-      : `- ${w.noScans}`,
+    ...(asOfToday.scans.length ? scanLines(w, day, asOfToday) : [`- ${w.noScans}`]),
+  ];
+}
+
+/**
+ * Failing checks, and then whatever keeps a scan from showing all is well: checks that couldn't
+ * run, a first scan still awaited, a last scan too old. None of these counts as passing.
+ */
+function scanLines(w: Words, day: (iso: string) => string, asOfToday: PeriodFigures['asOfToday']): string[] {
+  const label = (scan: DraftScan, value: number) => `${scan.asset}: ${value}`;
+  return [
+    count(
+      w.failing,
+      asOfToday.scans.filter((scan) => scan.failing > 0).map((scan) => label(scan, scan.failing)),
+      asOfToday.failingChecks,
+    ),
+    ...(asOfToday.scansNotRun.length
+      ? [
+          count(
+            w.notRun,
+            asOfToday.scansNotRun.map((scan) => label(scan, scan.notRun)),
+            asOfToday.scansNotRun.reduce((sum, scan) => sum + scan.notRun, 0),
+          ),
+        ]
+      : []),
+    ...(asOfToday.scansAwaited.length ? [count(w.awaited, asOfToday.scansAwaited.map((scan) => scan.asset))] : []),
+    ...(asOfToday.scansOverdue.length
+      ? [
+          count(
+            w.scansOverdue(STALE_SCAN_DAYS),
+            asOfToday.scansOverdue.map((scan) => `${scan.asset}, ${w.lastScan(day(scan.lastScanOn!))}`),
+          ),
+        ]
+      : []),
   ];
 }
 
@@ -188,8 +226,7 @@ export function taskState(language: Language, records: DraftRecords, task: Draft
       return task.doneOn ? s.doneOn(day(task.doneOn)) : s.done;
     case 'open': {
       const owner = records.members.find((member) => member.id === task.ownerId)?.name;
-      const overdue = task.dueOn !== null && task.dueOn < today;
-      return [overdue ? s.overdue : s.open, owner, task.dueOn && s.due(day(task.dueOn))].filter(Boolean).join(', ');
+      return [isOverdue(task, today) ? s.overdue : s.open, owner, task.dueOn && s.due(day(task.dueOn))].filter(Boolean).join(', ');
     }
     case 'proposed':
       return s.proposed;

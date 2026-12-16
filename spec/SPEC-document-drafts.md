@@ -76,7 +76,7 @@ The dialog follows the design system's FormDialog: Cancel and Fill in.
 - **Records are copied as text** (names, levels, counts, dates). A Document never changes when records change; the next version can be drafted again.
 - **The draft states its own basis** where it matters. For example, a performance report names the period and the date the figures were taken.
 - **Gaps** take the form `[[TODO: what is missing]]`, in the draft's language: `[[TODO: Was fehlt]]` in German. The `TODO:` marker is the same in both languages, so the API can find it.
-- **Never invented:** the draft contains no fact about the Organization that isn't in a record or an answer. Template text may suggest common practice, worded as a suggestion to keep or delete.
+- **Never invented:** the draft contains no fact about the Organization that isn't in a record or an answer. Template text may suggest common practice, worded as a suggestion to keep or delete: it starts “Suggestion, keep or delete:” (“Vorschlag, behalten oder löschen:”).
 - **German terms come from one list** (`terms.ts`): the established words German ISMS documents use, such as Risikoeigentümer or Erklärung zur Anwendbarkeit. Every German template uses that list, so the same thing is always called the same. Terms are single words or short names. Sentences and control titles are never taken from DIN EN ISO/IEC 27001.
 
 ### Figures for a period
@@ -87,7 +87,7 @@ The performance report and the management review report on a period the Member c
   - Incidents, by `occurredOn` and when they were closed;
   - Nonconformities, by `foundOn` and when they were closed;
   - Tasks done, by `doneAt`;
-  - Supplier reviews, by `reviewedOn`;
+  - Supplier reviews, by `reviewedOn`, including those of Suppliers ended since;
   - Risk assessments, by when they were completed. The Risk assessment list gives a completed one only its completion date, so one still in progress is named as of the day drafted, with the day it started;
   - Evidence, by when it expired, if that is before the day drafted.
 - **As of the day drafted:** risks by band and above the threshold, overdue Tasks, overdue Supplier reviews, the SoA, and scan results. The draft says so. For risks it also quotes the latest completed Risk assessment, which is a dated snapshot of the register.
@@ -127,7 +127,7 @@ Unchanged. A drafted Document is Drafted, and a confirmed one is Done.
 | 9.1 | Monitoring and measurement plan (`monitoring_plan`) | What Isolator already tracks: risks above the threshold, overdue Tasks, expiring Evidence, Supplier reviews, open Incidents and Nonconformities, and failing scan checks where assets are scanned | Per measure: who measures, when, and who analyses it, and when; any further measures |
 | 9.1 | Performance report (`performance_report`) | For the chosen period: risks by band and above the threshold; Tasks done and overdue; Incidents; Nonconformities; Supplier reviews due and overdue; expired Evidence; failing scan checks | The period; the conclusion |
 | 9.2.2 | Internal audit programme (`audit_programme`) | Members as possible auditors; the scope Document's title; dates of earlier internal audit reports; open Nonconformities | How often audits run; the planned audits (date, area, auditor); audit criteria; how objectivity is kept; who receives the results |
-| 9.2.2 | Internal audit report (`internal_audit_report`) | The scope and programme Documents' titles; Nonconformities found in internal audits. "Where it was found" is free text, so the findings are prefilled with the Nonconformities whose text mentions an audit. The Member edits that list. | Date; auditor; areas audited; criteria; findings; conclusion |
+| 9.2.2 | Internal audit report (`internal_audit_report`) | The scope and programme Documents' titles; Nonconformities found in internal audits. "Where it was found" is free text, so the findings are prefilled with the Nonconformities whose text mentions an audit. The Member edits that list; a finding that is only an observation names no Nonconformity. | Date; auditor; areas audited; criteria; findings; conclusion |
 | 9.3 | Management review (`management_review`) | The review's inputs: Nonconformities and corrective actions; the latest performance figures; the latest internal audit report; the objectives Document; the latest Risk assessment and open treatment Tasks; Incidents; Supplier reviews | Date; the period; participants; what came of the previous review's decisions; changes in context and interested parties; feedback from interested parties; how far the objectives were met. The decisions on improvements, changes and resources are not asked. They are always gaps, which the Member fills in in the text once management has decided. |
 | 10.1 | Improvement plan (`improvement_plan`) | Open Nonconformities and their Tasks | Improvement initiatives (what, owner, due date); how improvement is tracked |
 

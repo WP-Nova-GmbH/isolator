@@ -85,7 +85,7 @@ export const records: DraftRecords = {
     { supplierRef: 'S-02', supplier: 'Personio', reviewedOn: '2026-06-01', outcome: 'no_concerns' },
     { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
   ],
-  scans: [{ asset: 'Web shop', source: 'server', failing: 2 }],
+  scans: [{ asset: 'Web shop', source: 'server', failing: 2, notRun: 0, lastScanOn: '2026-12-15' }],
   documents: [
     doc('Audit programme 2027', 'audit_programme', false),
     doc('Management review 2026', 'management_review', true, 'm2'),

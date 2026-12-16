@@ -269,7 +269,7 @@ export function assetPayload(form: FormData) {
 }
 
 /** A scan older than this, while the server should send one daily, is overdue. */
-const STALE_SCAN_DAYS = 3;
+export const STALE_SCAN_DAYS = 3;
 
 export type ScanState =
   | 'Checks fail'

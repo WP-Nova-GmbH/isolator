@@ -1,6 +1,6 @@
 import { assetTypeLabels } from '@/lib/assets';
 import { lines, rows, yesNo } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, bulletsOrGap, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { assetCountsOf, sitesOf } from '../records';
 import { assetTypesDe, de } from '../terms';
@@ -28,7 +28,7 @@ const wording = {
     assetType: assetTypeLabels,
     interfaces: 'Interfaces and dependencies',
     interfacesText: (organization: string) =>
-      `The ISMS relies on these Suppliers. What they provide to ${organization} is in scope; their own organizations are not:`,
+      `The ISMS relies on these Suppliers for what they provide to ${organization}:`,
     interfacesMissing: 'the Suppliers the ISMS relies on, or that there are none',
     exclusions: 'Exclusions',
     noExclusions: 'Nothing within the legal entities and sites above is left out of the ISMS.',
@@ -55,10 +55,10 @@ const wording = {
     assetType: assetTypesDe,
     interfaces: de.interfaces,
     interfacesText: (organization: string) =>
-      `Das ${de.isms} stützt sich auf diese ${de.suppliers}. Ihre Leistungen für ${organization} gehören zum ${de.scope}, ihre eigenen Organisationen nicht:`,
+      `Das ${de.isms} stützt sich auf diese ${de.suppliers} und auf das, was sie für ${organization} leisten:`,
     interfacesMissing: `${de.suppliers}, auf die sich das ${de.isms} stützt, oder dass es keine gibt`,
     exclusions: de.exclusions,
-    noExclusions: `Innerhalb der genannten ${de.legalEntities} und ${de.sites} ist nichts vom ${de.isms} ausgenommen.`,
+    noExclusions: `Nichts von dem, was oben unter „${de.legalEntities}“ und „${de.sites}“ steht, ist vom ${de.isms} ausgenommen.`,
     exclusionsMissing: `ob etwas vom ${de.isms} ausgenommen ist, und warum`,
     exclusion: { label: de.exclusion, missing: 'was ausgenommen ist' },
     reason: { label: de.reason, missing: 'warum es ausgenommen ist' },
@@ -68,7 +68,6 @@ const wording = {
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName.trim() || gap(w.organizationMissing);
-  const list = (items: string[], missing: string) => (items.length ? bullets(items) : [gap(missing)]);
 
   const counts = assetCountsOf(records);
   const assets = counts.length
@@ -97,9 +96,9 @@ function write(language: Language, { records, answers, today }: DraftInput): str
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],
-    [heading(2, w.legalEntities), ...list(lines(answers, 'legalEntities'), w.legalEntitiesMissing)],
-    [heading(3, w.sites), ...list(lines(answers, 'sites'), w.sitesMissing)],
-    [heading(4, w.units), ...list(lines(answers, 'units'), w.unitsMissing)],
+    [heading(2, w.legalEntities), ...bulletsOrGap(lines(answers, 'legalEntities'), w.legalEntitiesMissing)],
+    [heading(3, w.sites), ...bulletsOrGap(lines(answers, 'sites'), w.sitesMissing)],
+    [heading(4, w.units), ...bulletsOrGap(lines(answers, 'units'), w.unitsMissing)],
     [heading(5, w.assets), ...assets],
     [heading(6, w.interfaces), ...interfaces],
     [heading(7, w.exclusions), ...exclusions],

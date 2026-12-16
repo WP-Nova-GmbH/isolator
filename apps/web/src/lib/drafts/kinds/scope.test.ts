@@ -73,6 +73,9 @@ describe('the scope draft', () => {
     expect(draft('en', { answers: { ...answers, hasExclusions: false } })).toContain(
       'Nothing within the legal entities and sites above is left out of the ISMS.',
     );
+    expect(draft('de', { answers: { ...answers, hasExclusions: false } })).toContain(
+      'Nichts von dem, was oben unter „Rechtliche Einheiten“ und „Standorte“ steht, ist vom ISMS ausgenommen.',
+    );
     const unanswered = draft('en', { answers: { ...answers, hasExclusions: undefined, exclusions: [] } });
     expect(unanswered).toContain('[[TODO: whether anything is left out of the ISMS, and why]]');
   });

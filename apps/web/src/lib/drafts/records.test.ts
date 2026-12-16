@@ -5,7 +5,7 @@ import type { Incident } from '@/lib/incidents';
 import type { Nonconformity } from '@/lib/nonconformities';
 import type { ApiTask, Risk, RiskCriteria } from '@/lib/risks';
 import type { EvidenceItem, SoaEntry } from '@/lib/soa';
-import type { Supplier, SupplierDetail, SupplierReview } from '@/lib/suppliers';
+import type { Supplier, SupplierReviewOutcome } from '@/lib/suppliers';
 import {
   assetCountsOf,
   auditFindingsOf,
@@ -45,7 +45,7 @@ function supplier(ref: string, name: string, overrides: Partial<Supplier> = {}):
     ref, name, provides: '', ownerId: null, ownerName: null, criticality: null,
     handlesPersonalData: null, contact: '', contractTerm: null, contractEnds: null, exitPlan: '',
     nextReviewOn: '2027-01-01', endedAt: null, endedReason: null, assetCount: 0, state: 'Reviewed',
-    attention: [], ...overrides,
+    attention: [], reviews: [], ...overrides,
   };
 }
 
@@ -412,26 +412,22 @@ describe('Tasks in a draft', () => {
 });
 
 describe('Supplier reviews in a draft', () => {
-  const review = (reviewedOn: string, outcome: SupplierReview['outcome']): SupplierReview => ({
-    id: reviewedOn, reviewedOn, reviewerName: 'Anna Weber', outcome, notes: '', nextReviewOn: '2027-12-01',
-  });
-  const detail = (ref: string, name: string, reviews: SupplierReview[], endedAt: string | null = null): SupplierDetail => ({
-    ...supplier(ref, name, { endedAt }), files: [], reviews, assets: [], risks: [], history: [],
-  });
+  const review = (reviewedOn: string, outcome: SupplierReviewOutcome) => ({ reviewedOn, outcome });
 
-  it('gathers the reviews of every active Supplier, by date', () => {
+  it('gathers the reviews of every Supplier, ended ones too, by date', () => {
     const records = shapeRecords(
       {
-        supplierDetails: [
-          detail('S-02', 'Personio', [review('2026-06-01', 'no_concerns')]),
-          detail('S-01', 'AWS', [review('2026-09-15', 'concerns'), review('2025-09-10', 'no_concerns')]),
-          detail('S-03', 'Old host', [review('2026-02-01', 'stop_using')], '2026-03-01'),
+        reviewedSuppliers: [
+          supplier('S-02', 'Personio', { reviews: [review('2026-06-01', 'no_concerns')] }),
+          supplier('S-01', 'AWS', { reviews: [review('2026-09-15', 'concerns'), review('2025-09-10', 'no_concerns')] }),
+          supplier('S-03', 'Old host', { endedAt: '2026-03-01', reviews: [review('2026-02-01', 'stop_using')] }),
         ],
       },
       app,
     );
     expect(records.supplierReviews).toEqual([
       { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2025-09-10', outcome: 'no_concerns' },
+      { supplierRef: 'S-03', supplier: 'Old host', reviewedOn: '2026-02-01', outcome: 'stop_using' },
       { supplierRef: 'S-02', supplier: 'Personio', reviewedOn: '2026-06-01', outcome: 'no_concerns' },
       { supplierRef: 'S-01', supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
     ]);
@@ -450,7 +446,10 @@ describe('Evidence, scans and Risk assessments in a draft', () => {
       evidence: [evidence('A.8.13', 'Backup report', '2026-11-30'), evidence('A.5.31', 'Legal register', null)],
       assets: [
         asset('Web shop', { server: { ...scanned, scanningSince: '2026-01-01T00:00:00Z', os: 'Debian', failing: 2 } }),
-        asset('Backend', { repository: { ...scanned, fullName: 'acme/backend', linkedSince: '2026-02-01T00:00:00Z', failing: 0 } }),
+        asset('Backend', {
+          repository: { fullName: 'acme/backend', linkedSince: '2026-02-01T00:00:00Z', lastScanAt: null, failing: 0, notRun: 0 },
+        }),
+        asset('Mail server', { server: { scanningSince: '2026-01-01T00:00:00Z', lastScanAt: '2026-12-01T23:30:00Z', os: null, failing: 0, notRun: 4 } }),
         asset('Old server', { server: { ...scanned, scanningSince: null, os: null, failing: 5 } }),
         asset('Retired box', { retiredAt: '2026-05-01', server: { ...scanned, scanningSince: '2026-01-01T00:00:00Z', os: null, failing: 1 } }),
       ],
@@ -472,10 +471,11 @@ describe('Evidence, scans and Risk assessments in a draft', () => {
     ]);
   });
 
-  it('counts failing checks of the servers and repositories still scanned', () => {
+  it('keeps what the scans of the servers and repositories still scanned found, and when they last ran', () => {
     expect(records.scans).toEqual([
-      { asset: 'Backend', source: 'repository', failing: 0 },
-      { asset: 'Web shop', source: 'server', failing: 2 },
+      { asset: 'Backend', source: 'repository', failing: 0, notRun: 0, lastScanOn: null },
+      { asset: 'Mail server', source: 'server', failing: 0, notRun: 4, lastScanOn: '2026-12-01' },
+      { asset: 'Web shop', source: 'server', failing: 2, notRun: 0, lastScanOn: '2026-12-15' },
     ]);
   });
 
@@ -504,6 +504,26 @@ describe('Documents of a kind by date', () => {
       ['Audit report Q3', '2026-09-30'],
       ['Audit report Q1', '2026-03-20'],
       ['Audit report, undated', null],
+    ]);
+  });
+
+  it('dates one with a newer draft by the version in force, never by the draft', () => {
+    const records = shapeRecords(
+      {
+        documents: [
+          document('Management review 2025', {
+            kind: 'management_review',
+            version: 2,
+            versionInForce: 1,
+            lastConfirmedAt: '2025-11-05T10:00:00Z',
+            datedOn: '2026-12-16',
+          }),
+        ],
+      },
+      app,
+    );
+    expect(documentsByDate(records, 'management_review')).toMatchObject([
+      { title: 'Management review 2025', datedOn: null, confirmedOn: '2025-11-05', date: '2025-11-05' },
     ]);
   });
 });

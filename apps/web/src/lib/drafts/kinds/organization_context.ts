@@ -1,6 +1,6 @@
 import { assetTypeLabels } from '@/lib/assets';
 import { lines, text, yesNo } from '../answers';
-import { bullets, compose, date, heading } from '../format';
+import { bullets, bulletsOrGap, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { assetCountsOf, criticalSuppliersOf, sitesOf } from '../records';
 import { assetTypesDe, de } from '../terms';
@@ -70,7 +70,6 @@ const wording = {
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const list = (items: string[], missing: string) => (items.length ? bullets(items) : [gap(missing)]);
 
   const sites = sitesOf(records);
   const counts = assetCountsOf(records);
@@ -102,8 +101,8 @@ function write(language: Language, { records, answers, today }: DraftInput): str
       text(answers, 'business') ?? gap(w.businessMissing),
       ...(facts.length ? ['', w.recordsText(date(language, today)), ...bullets(facts)] : ['', gap(w.recordsMissing)]),
     ],
-    [heading(3, w.internal), ...list(lines(answers, 'internal'), w.internalMissing)],
-    [heading(4, w.external), ...list(lines(answers, 'external'), w.externalMissing)],
+    [heading(3, w.internal), ...bulletsOrGap(lines(answers, 'internal'), w.internalMissing)],
+    [heading(4, w.external), ...bulletsOrGap(lines(answers, 'external'), w.externalMissing)],
     [heading(5, w.climate), ...climate],
   ]);
 }

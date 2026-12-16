@@ -13,6 +13,19 @@ export function bullets(items: readonly string[]): string[] {
   return items.map((item) => `- ${item}`);
 }
 
+/** The items as a list, or a gap saying what is missing when there are none. */
+export function bulletsOrGap(items: readonly string[], missing: string): string[] {
+  return items.length ? bullets(items) : [gap(missing)];
+}
+
+/**
+ * Common practice the draft suggests, never a fact about the Organization: the Member keeps it
+ * or deletes it. The text follows a colon, so in German it starts with a capital.
+ */
+export function suggestion(language: Language, text: string): string {
+  return language === 'en' ? `Suggestion, keep or delete: ${text}` : `Vorschlag, behalten oder löschen: ${text}`;
+}
+
 export interface BlockField {
   id: string;
   /** In the draft's language: "Reason". */

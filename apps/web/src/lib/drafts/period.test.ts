@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { records, today } from './kinds/fixture';
-import { defaultPeriod, inPeriod, periodFigures } from './period';
+import { defaultPeriod, inPeriod, isOverdue, periodFigures } from './period';
+import type { DraftScan, DraftTask } from './types';
 import { emptyRecords } from './records';
 
 describe('the default period', () => {
@@ -67,7 +68,8 @@ describe('the figures of a period', () => {
       byStatus: { not_started: 0, planned: 0, partial: 0, implemented: 1 },
     });
     expect(asOfToday.failingChecks).toBe(2);
-    expect(asOfToday.scans).toEqual([{ asset: 'Web shop', source: 'server', failing: 2 }]);
+    expect(asOfToday.scans).toEqual([{ asset: 'Web shop', source: 'server', failing: 2, notRun: 0, lastScanOn: '2026-12-15' }]);
+    expect([asOfToday.scansNotRun, asOfToday.scansAwaited, asOfToday.scansOverdue]).toEqual([[], [], []]);
     expect(asOfToday.latestRiskAssessment).toEqual({
       title: 'Risk assessment 2026',
       date: '2026-03-01',
@@ -130,5 +132,40 @@ describe('the figures of a period', () => {
     expect(asOfToday.risksByBand).toEqual({ low: 0, medium: 0, high: 0, critical: 0 });
     expect(asOfToday.latestRiskAssessment).toBeNull();
     expect(asOfToday.failingChecks).toBe(0);
+  });
+});
+
+describe('scans that don’t show all is well', () => {
+  const scan = (asset: string, overrides: Partial<DraftScan>): DraftScan => ({
+    asset, source: 'server', failing: 0, notRun: 0, lastScanOn: '2026-12-15', ...overrides,
+  });
+  const scans = [
+    scan('Passes', {}),
+    scan('Not run', { notRun: 3 }),
+    scan('Awaited', { lastScanOn: null }),
+    scan('Three days old', { lastScanOn: '2026-12-13' }),
+    scan('Four days old', { lastScanOn: '2026-12-12' }),
+  ];
+  const { asOfToday } = periodFigures({ ...emptyRecords(), scans }, defaultPeriod(today), today);
+
+  it('are those with checks that couldn’t run, a first scan awaited, or a last scan over three days old', () => {
+    expect(asOfToday.failingChecks).toBe(0);
+    expect(asOfToday.scansNotRun.map(({ asset }) => asset)).toEqual(['Not run']);
+    expect(asOfToday.scansAwaited.map(({ asset }) => asset)).toEqual(['Awaited']);
+    expect(asOfToday.scansOverdue.map(({ asset }) => asset)).toEqual(['Four days old']);
+  });
+});
+
+describe('an overdue Task', () => {
+  const task = (state: DraftTask['state'], dueOn: string | null): DraftTask => ({
+    title: 'T', ownerId: 'm1', dueOn, state, doneOn: null, belongsTo: null,
+  });
+
+  it('is open with a due date before today, never one due today, proposed or cancelled', () => {
+    expect(isOverdue(task('open', '2026-12-15'), today)).toBe(true);
+    expect(isOverdue(task('open', today), today)).toBe(false);
+    expect(isOverdue(task('open', null), today)).toBe(false);
+    expect(isOverdue(task('proposed', '2026-01-01'), today)).toBe(false);
+    expect(isOverdue(task('cancelled', '2026-01-01'), today)).toBe(false);
   });
 });

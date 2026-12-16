@@ -86,7 +86,7 @@ const wording = {
     purposeText: (organization: string) =>
       `Dieses Dokument legt fest, was ${organization} zur Informationssicherheit misst, wer jede ${de.measure} erhebt und wie oft, und wer die Ergebnisse wann auswertet.`,
     organizationMissing: `Name der ${de.organization}`,
-    measures: 'Messgrößen',
+    measures: de.measures,
     measure: de.measure,
     measureMissing: `die ${de.measure}`,
     readIn: 'Quelle',

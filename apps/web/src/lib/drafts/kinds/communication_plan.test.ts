@@ -23,7 +23,22 @@ describe('the communication plan draft', () => {
   it.each(['en', 'de'] as const)('in %s, has every row and no gaps when every cell is filled', (language) => {
     const content = draft(communicationPlan, language, { plan: filled });
     expect(countGaps(content)).toBe(0);
-    for (const row of suggested) expect(content).toContain(row.what);
+    expect(content.split(language === 'en' ? '\n- What: ' : '\n- Was: ').length - 1).toBe(suggested.length);
+  });
+
+  it('writes a suggestion the Member left as it was in the draft’s language, and an edited one as written', () => {
+    const plan = [filled[0], { ...filled[3], what: 'Our policy, on the intranet' }];
+    const content = draft(communicationPlan, 'de', { plan });
+    expect(content).toContain('- Was: Gemeldete Sicherheitsvorfälle');
+    expect(content).toContain('  Wer: Die für den Sicherheitsvorfall verantwortliche Person');
+    expect(content).toContain('- Was: Our policy, on the intranet');
+    expect(content).toContain('  Wer: Informationssicherheitsbeauftragte/r (ISB)');
+    expect(content).not.toMatch(/Incident reports|owner|officer/);
+  });
+
+  it('drops a suggested row whose cells the Member emptied', () => {
+    const emptied = { ...suggested[0], what: '', who: '' };
+    expect(draft(communicationPlan, 'en', { plan: [emptied, filled[1]] })).not.toContain('[[TODO: what]]');
   });
 
   it('leaves out the rows the Member removed, and marks empty cells', () => {

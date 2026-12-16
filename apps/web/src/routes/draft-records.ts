@@ -9,7 +9,7 @@ import type { Nonconformity } from '@/lib/nonconformities';
 import type { RecordSource } from '@/lib/drafts/types';
 import type { ApiTask, Risk, RiskAssessmentList, RiskCriteria } from '@/lib/risks';
 import type { EvidenceItem, SoaEntry } from '@/lib/soa';
-import type { Supplier, SupplierDetail } from '@/lib/suppliers';
+import type { Supplier } from '@/lib/suppliers';
 
 const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
   assets: async () => ({ assets: await api<Asset[]>('/assets') }),
@@ -29,15 +29,13 @@ const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
   // Every Task, open or not, of the records still in use.
   tasks: async () => ({ tasks: await api<ApiTask[]>('/tasks') }),
   evidence: async () => ({ evidence: await api<EvidenceItem[]>('/evidence') }),
-  // Reviews are on each Supplier's own page: one request per active Supplier, all at once.
+  // A review held in a period counts even if its Supplier has ended since.
   supplierReviews: async () => {
-    const suppliers = await api<Supplier[]>('/suppliers');
-    const supplierDetails = await Promise.all(
-      suppliers
-        .filter((supplier) => supplier.endedAt === null)
-        .map((supplier) => api<SupplierDetail>(`/suppliers/${encodeURIComponent(supplier.ref)}`)),
-    );
-    return { suppliers, supplierDetails };
+    const [suppliers, ended] = await Promise.all([
+      api<Supplier[]>('/suppliers'),
+      api<Supplier[]>('/suppliers?state=ended'),
+    ]);
+    return { suppliers, reviewedSuppliers: [...suppliers, ...ended] };
   },
 };
 

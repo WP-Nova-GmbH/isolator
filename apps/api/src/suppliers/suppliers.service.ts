@@ -126,14 +126,20 @@ export class SuppliersService {
         .where(eq(assetSuppliers.organizationId, organizationId))
         .groupBy(assetSuppliers.supplierId),
     ]);
-    return rows.map((row) =>
-      this.summary(
-        row,
-        files.filter((file) => file.supplierId === row.supplier.id),
-        reviews.filter((review) => review.review.supplierId === row.supplier.id),
-        assetCounts.find((asset) => asset.supplierId === row.supplier.id)?.total ?? 0,
-      ),
-    );
+    return rows.map((row) => {
+      const own = reviews.filter((review) => review.review.supplierId === row.supplier.id);
+      return {
+        ...this.summary(
+          row,
+          files.filter((file) => file.supplierId === row.supplier.id),
+          own,
+          assetCounts.find((asset) => asset.supplierId === row.supplier.id)?.total ?? 0,
+        ),
+        // When each review was and how it came out, newest first, so a report can count the
+        // reviews of a period without a request per Supplier.
+        reviews: own.map(({ review }) => ({ reviewedOn: review.reviewedOn, outcome: review.outcome })),
+      };
+    });
   }
 
   async get(organizationId: string, ref: string) {

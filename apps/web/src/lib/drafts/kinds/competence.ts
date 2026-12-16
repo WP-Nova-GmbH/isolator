@@ -2,7 +2,8 @@ import { roleLabels } from '@/lib/members';
 import { memberName, rows } from '../answers';
 import { blocks, compose, date, heading } from '../format';
 import { gap } from '../gaps';
-import { ownershipOf, type Ownership } from '../records';
+import { OWNED_KIND_NAMES } from '../options';
+import { ownedKinds, ownershipOf, type Ownership } from '../records';
 import { de } from '../terms';
 import type { DraftInput, DraftRecords, DraftTemplate, Language, Row } from '../types';
 
@@ -28,15 +29,6 @@ const wording = {
     personMissing: 'who',
     isolatorRole: 'Role in Isolator',
     owns: 'Responsible for',
-    owned: {
-      risks: 'risks',
-      assets: 'assets',
-      controls: 'controls',
-      suppliers: 'Suppliers',
-      incidents: 'Incidents',
-      nonconformities: 'Nonconformities',
-      documents: 'Documents',
-    },
     evidenceLabel: 'Evidence',
     evidenceMissing: (name: string) => `training, certificate or experience that shows the competence of ${name}`,
     evidenceMissingAnyone: 'training, certificate or experience',
@@ -56,29 +48,20 @@ const wording = {
     title: de.competenceRecords,
     purpose: 'Zweck',
     purposeText: (organization: string) =>
-      `Dieses Dokument hält fest, welche ${de.competence} die Rollen im ${de.ismsLong} (${de.isms}) von ${organization} brauchen, wie jede Person sie nachweist und welche ${de.trainings} geplant sind.`,
+      `Dieses Dokument hält fest, welche ${de.competence} die ${de.rolesShort} im ${de.ismsLong} (${de.isms}) von ${organization} brauchen, wie jede Person sie nachweist und welche ${de.trainings} geplant sind.`,
     organizationMissing: `Name der ${de.organization}`,
     needed: `Erforderliche ${de.competence}`,
     roleLabel: de.role,
-    roleMissing: 'die Rolle',
+    roleMissing: `die ${de.role}`,
     competenceLabel: de.competence,
     competenceMissing: `die erforderliche ${de.competence}`,
-    neededMissing: `welche ${de.competence} jede Rolle im ${de.isms} braucht`,
+    neededMissing: `welche ${de.competence} jede ${de.role} im ${de.isms} braucht`,
     shown: `Nachgewiesene ${de.competence}`,
     shownText: (asOf: string) => `Alle, die in Isolator am ${de.isms} arbeiten, Stand ${asOf}:`,
     personLabel: 'Person',
     personMissing: 'wer',
-    isolatorRole: 'Rolle in Isolator',
+    isolatorRole: `${de.role} in Isolator`,
     owns: 'Verantwortlich für',
-    owned: {
-      risks: de.risks,
-      assets: de.assets,
-      controls: de.controls,
-      suppliers: de.suppliers,
-      incidents: de.incidents,
-      nonconformities: de.nonconformities,
-      documents: de.documents,
-    },
     evidenceLabel: 'Nachweis',
     evidenceMissing: (name: string) => `${de.training}, Zertifikat oder Erfahrung als Nachweis der ${de.competence} von ${name}`,
     evidenceMissingAnyone: `${de.training}, Zertifikat oder Erfahrung`,
@@ -98,20 +81,8 @@ const wording = {
 
 type Words = (typeof wording)[Language];
 
-function responsibleFor(w: Words, owned: Ownership | undefined): string | undefined {
-  if (!owned) return undefined;
-  const kinds = (
-    [
-      ['risks', owned.risks],
-      ['assets', [...owned.assets, ...owned.technicalAssets]],
-      ['controls', owned.controls],
-      ['suppliers', owned.suppliers],
-      ['incidents', owned.incidents],
-      ['nonconformities', owned.nonconformities],
-      ['documents', owned.documents],
-    ] as const
-  ).flatMap(([kind, items]) => (items.length ? [w.owned[kind]] : []));
-  return kinds.join(', ');
+function responsibleFor(language: Language, owned: Ownership | undefined): string | undefined {
+  return owned && ownedKinds(owned).map((kind) => OWNED_KIND_NAMES[kind][language]).join(', ');
 }
 
 /** Every Member with their evidence, a gap naming those without, then rows for nobody in particular. */
@@ -120,7 +91,7 @@ function shown(w: Words, language: Language, records: DraftRecords, evidence: Ro
   const show = (iso: string) => date(language, iso);
   const members = records.members.flatMap((member) => {
     const own = evidence.filter((row) => row.person === member.id && (row.evidence || row.date));
-    const owns = responsibleFor(w, ownership.find((entry) => entry.member.id === member.id));
+    const owns = responsibleFor(language, ownership.find((entry) => entry.member.id === member.id));
     return [
       `- ${w.personLabel}: ${member.name}`,
       `  ${w.isolatorRole}: ${roleLabels[member.role]}`,

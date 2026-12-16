@@ -18,7 +18,7 @@ const wording = {
     organizationMissing: 'the organization’s name',
     corrective: 'Corrective actions',
     correctiveText: (asOf: string) =>
-      `Corrective actions are Tasks on the Nonconformity in Isolator, each with an owner and a due date. Open Nonconformities, as of ${asOf}:`,
+      `Corrective actions are Tasks on the Nonconformity in Isolator, each with an owner and a due date once agreed. Open Nonconformities, as of ${asOf}:`,
     correctiveMissing: (ref: string) => `a corrective action, as a Task on ${ref} in Isolator`,
     noneOpen: (asOf: string) => `No Nonconformity is open in Isolator, as of ${asOf}.`,
     initiatives: 'Improvement initiatives',
@@ -40,8 +40,8 @@ const wording = {
     organizationMissing: `Name der ${de.organization}`,
     corrective: de.correctiveActions,
     correctiveText: (asOf: string) =>
-      `${de.correctiveActions} sind ${de.tasks} an der ${de.nonconformity} in Isolator, jeweils mit verantwortlicher Person und Fälligkeit. Offene ${de.nonconformities}, Stand ${asOf}:`,
-    correctiveMissing: (ref: string) => `eine Korrektur, als ${de.task} an ${ref} in Isolator`,
+      `${de.correctiveActions} sind ${de.tasks} an der ${de.nonconformity} in Isolator, jeweils mit verantwortlicher Person und Fälligkeit, sobald sie vereinbart sind. Offene ${de.nonconformities}, Stand ${asOf}:`,
+    correctiveMissing: (ref: string) => `eine ${de.correctiveAction}, als ${de.task} an ${ref} in Isolator`,
     noneOpen: (asOf: string) => `In Isolator ist keine ${de.nonconformity} offen, Stand ${asOf}.`,
     initiatives: `Vorhaben für ${de.improvements}`,
     whatLabel: 'Was',

@@ -1,29 +1,35 @@
 import { roleLabels } from '@/lib/members';
-import { lines, memberName, rows, text } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { lines, memberName, rows, suggestedInLanguage, text } from '../answers';
+import { blocks, bullets, bulletsOrGap, compose, date, heading } from '../format';
 import { gap } from '../gaps';
-import { membersByRole, ownershipOf, type Ownership } from '../records';
+import { OWNED_KIND_NAMES } from '../options';
+import { membersByRole, ownedKinds, ownershipOf, type Ownership } from '../records';
 import { de } from '../terms';
-import type { DraftInput, DraftTemplate, Language, Row } from '../types';
+import type { DraftInput, DraftRecords, DraftTemplate, Language, Row, Wording } from '../types';
 
 // The resources the ISMS gets (7.1): people and their time, budget, tools and outside support.
 // The time table starts with the information security officer and every Member who owns
 // something. A budget is never suggested: without an answer it is a gap.
 
-/** What a Member owns, in the dialog's English: "Owner of risks, Suppliers". */
-function ownerRole(owned: Ownership): string {
-  const kinds = (
-    [
-      ['risks', owned.risks],
-      ['assets', [...owned.assets, ...owned.technicalAssets]],
-      ['controls', owned.controls],
-      ['Suppliers', owned.suppliers],
-      ['Incidents', owned.incidents],
-      ['Nonconformities', owned.nonconformities],
-      ['Documents', owned.documents],
-    ] as const
-  ).flatMap(([kind, items]) => (items.length ? [kind] : []));
-  return `Owner of ${kinds.join(', ')}`;
+/** What a Member owns: "Owner of risks, Suppliers". */
+function ownerRole(owned: Ownership): Wording {
+  const names = (language: Language) => ownedKinds(owned).map((kind) => OWNED_KIND_NAMES[kind][language]).join(', ');
+  return { en: `Owner of ${names('en')}`, de: `Verantwortlich für ${names('de')}` };
+}
+
+/**
+ * The roles the time table suggests: the information security officer, and each Member who owns
+ * something. A role the Member leaves as it is drafts in the draft's language.
+ */
+function suggestedRoles(records: DraftRecords): { id: string; role: Wording; person: string }[] {
+  return [
+    { id: 'officer', role: { en: 'Information security officer', de: de.securityOfficer }, person: '' },
+    ...ownershipOf(records).map((owned) => ({
+      id: `owner:${owned.member.id}`,
+      role: ownerRole(owned),
+      person: owned.member.id,
+    })),
+  ];
 }
 
 const wording = {
@@ -57,7 +63,7 @@ const wording = {
     organizationMissing: `Name der ${de.organization}`,
     people: 'Personen und Zeit',
     roleLabel: de.role,
-    roleMissing: 'die Rolle',
+    roleMissing: `die ${de.role}`,
     personLabel: 'Person',
     personMissing: 'wer',
     timeLabel: 'Zeit',
@@ -76,9 +82,11 @@ const wording = {
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const time = rows(answers, 'time');
+  const roles = Object.fromEntries(suggestedRoles(records).map(({ id, role }) => [id, { role }]));
+  const time = rows(answers, 'time')
+    .filter((row) => row.role || row.person || row.time)
+    .map((row) => suggestedInLanguage(row, roles, language));
   const byRole = membersByRole(records);
-  const list = (items: string[], missing: string) => (items.length ? bullets(items) : [gap(missing)]);
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],
@@ -100,8 +108,8 @@ function write(language: Language, { records, answers, today }: DraftInput): str
         : []),
     ],
     [heading(3, w.budget), text(answers, 'budget') ?? gap(w.budgetMissing)],
-    [heading(4, w.tools), ...list(lines(answers, 'tools'), w.toolsMissing)],
-    [heading(5, w.support), ...list(lines(answers, 'support'), w.supportMissing)],
+    [heading(4, w.tools), ...bulletsOrGap(lines(answers, 'tools'), w.toolsMissing)],
+    [heading(5, w.support), ...bulletsOrGap(lines(answers, 'support'), w.supportMissing)],
   ]);
 }
 
@@ -119,10 +127,8 @@ export const resourcePlan: DraftTemplate = {
         { id: 'person', type: 'member', label: 'Person' },
         { id: 'time', type: 'text', label: 'Time' },
       ],
-      prefill: ({ records }): Row[] => [
-        { role: 'Information security officer', person: '', time: '' },
-        ...ownershipOf(records).map((owned) => ({ role: ownerRole(owned), person: owned.member.id, time: '' })),
-      ],
+      prefill: ({ records }): Row[] =>
+        suggestedRoles(records).map(({ id, role, person }) => ({ suggested: id, role: role.en, person, time: '' })),
     },
     {
       id: 'budget',

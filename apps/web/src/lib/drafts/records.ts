@@ -13,7 +13,7 @@ import {
   type RiskCriteria,
 } from '@/lib/risks';
 import type { EvidenceItem, SoaEntry } from '@/lib/soa';
-import type { Supplier, SupplierDetail } from '@/lib/suppliers';
+import type { Supplier } from '@/lib/suppliers';
 import type {
   DraftDocument,
   DraftMember,
@@ -40,8 +40,8 @@ export interface LoadedRecords {
   documents?: IsmsDocument[];
   tasks?: ApiTask[];
   evidence?: EvidenceItem[];
-  /** Every Supplier with its reviews, for the Supplier reviews. */
-  supplierDetails?: SupplierDetail[];
+  /** Every Supplier, active or ended, for the reviews held. */
+  reviewedSuppliers?: Supplier[];
 }
 
 /** From the app loader, which every page already has. */
@@ -105,17 +105,21 @@ function shapeTask(task: ApiTask): DraftTask {
   };
 }
 
+function scanOf(
+  asset: string,
+  source: DraftScan['source'],
+  { failing, notRun, lastScanAt }: { failing: number; notRun: number; lastScanAt: string | null },
+): DraftScan {
+  return { asset, source, failing, notRun, lastScanOn: dayOf(lastScanAt) };
+}
+
 /** The servers and repositories whose scans still run, on assets in use. */
 function scansOf(assets: readonly Asset[]): DraftScan[] {
   return assets
     .filter((asset) => asset.retiredAt === null)
     .flatMap((asset): DraftScan[] => [
-      ...(asset.server?.scanningSince
-        ? [{ asset: asset.name, source: 'server' as const, failing: asset.server.failing }]
-        : []),
-      ...(asset.repository?.linkedSince
-        ? [{ asset: asset.name, source: 'repository' as const, failing: asset.repository.failing }]
-        : []),
+      ...(asset.server?.scanningSince ? [scanOf(asset.name, 'server', asset.server)] : []),
+      ...(asset.repository?.linkedSince ? [scanOf(asset.name, 'repository', asset.repository)] : []),
     ])
     .sort((a, b) => byText(a.asset, b.asset) || byText(a.source, b.source));
 }
@@ -222,14 +226,15 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
       .sort((a, b) => a.date.localeCompare(b.date) || byText(a.title, b.title)),
     documents: (loaded.documents ?? [])
       .filter((document) => document.withdrawnAt === null)
-      .map(({ title, kind, ownerId, versionInForce, lastConfirmedAt, datedOn }) => ({
+      .map(({ title, kind, ownerId, version, versionInForce, lastConfirmedAt, datedOn }) => ({
         title,
         kind,
         ownerId,
         inForce: versionInForce !== null,
         versionInForce,
         confirmedOn: versionInForce !== null ? dayOf(lastConfirmedAt) : null,
-        datedOn,
+        // The list dates the latest version, which may be a newer draft than the one in force.
+        datedOn: versionInForce === null || version === versionInForce ? datedOn : null,
       }))
       .sort((a, b) => byText(a.title, b.title)),
     tasks: (loaded.tasks ?? [])
@@ -238,8 +243,7 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
     evidence: (loaded.evidence ?? [])
       .map(({ ref, title, expiresOn }) => ({ ref, title, expiresOn }))
       .sort((a, b) => byText(a.ref, b.ref) || byText(a.title, b.title)),
-    supplierReviews: (loaded.supplierDetails ?? [])
-      .filter((supplier) => supplier.endedAt === null)
+    supplierReviews: (loaded.reviewedSuppliers ?? [])
       .flatMap((supplier) =>
         supplier.reviews.map(({ reviewedOn, outcome }) => ({
           supplierRef: supplier.ref,
@@ -337,6 +341,17 @@ export function ownershipOf(records: DraftRecords): Ownership[] {
         .map((document) => document.title),
     }))
     .filter(({ member: _member, ...owned }) => Object.values(owned).some((items) => items.length > 0));
+}
+
+/** The kinds of record a Member can own, in the order drafts name them. */
+export const OWNED_KINDS = ['risks', 'assets', 'controls', 'suppliers', 'incidents', 'nonconformities', 'documents'] as const;
+export type OwnedKind = (typeof OWNED_KINDS)[number];
+
+/** The kinds a Member owns something of, as business or technical owner of an asset alike. */
+export function ownedKinds(owned: Ownership): OwnedKind[] {
+  return OWNED_KINDS.filter((kind) =>
+    kind === 'assets' ? owned.assets.length + owned.technicalAssets.length > 0 : owned[kind].length > 0,
+  );
 }
 
 /** Assets without a business owner and Suppliers without an owner, by name. */

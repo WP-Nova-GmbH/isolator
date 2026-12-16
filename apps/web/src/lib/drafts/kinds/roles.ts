@@ -1,6 +1,6 @@
 import { roleLabels } from '@/lib/members';
 import { lines, memberName, rows, text } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { ROLE_RIGHTS } from '../options';
 import { membersByRole, ownershipOf, unownedOf } from '../records';
@@ -21,20 +21,21 @@ const wording = {
     management: 'Management',
     managementText: (organization: string) => `The management of ${organization}:`,
     managementMissing: 'who the management is',
-    managementDuties:
-      'It approves the information security policy, provides what the ISMS needs, and makes sure the roles in this document are filled and known.',
+    managementDuties: suggestion(
+      'en',
+      'the management approves the information security policy, provides what the ISMS needs, and makes sure the roles in this document are filled and known.',
+    ),
     ismsRoles: 'ISMS roles',
     roleLabel: 'Role',
     memberLabel: 'Person',
-    dutiesLabel: 'Responsible for',
     lead: 'Information security officer',
-    leadDuties:
-      'running the ISMS day to day: the risk assessment, the Statement of Applicability, the Documents and the internal audits',
     leadMissing: 'who leads the ISMS',
     reporter: 'Reporting to the management',
-    reporterDuties:
-      'telling the management how the ISMS performs, at each management review and whenever something significant happens',
     reporterMissing: 'who reports to the management',
+    duties: suggestion(
+      'en',
+      'the information security officer runs the ISMS day to day: the risk assessment, the Statement of Applicability, the Documents and the internal audits. Whoever reports to the management tells it how the ISMS performs, at each management review and whenever something significant happens.',
+    ),
     deputies: 'Deputies:',
     deputyLabel: 'Deputy',
     deputyRoleMissing: 'the role',
@@ -66,23 +67,27 @@ const wording = {
     management: de.management,
     managementText: (organization: string) => `Die ${de.management} von ${organization}:`,
     managementMissing: `wer die ${de.management} ist`,
-    managementDuties: `Sie gibt die ${de.policy} frei, stellt bereit, was das ${de.isms} braucht, und sorgt dafür, dass die Rollen in diesem Dokument besetzt und bekannt sind.`,
-    ismsRoles: `Rollen im ${de.isms}`,
+    managementDuties: suggestion(
+      'de',
+      `Die ${de.management} gibt die ${de.policy} frei, stellt bereit, was das ${de.isms} braucht, und sorgt dafür, dass die ${de.rolesShort} in diesem Dokument besetzt und bekannt sind.`,
+    ),
+    ismsRoles: `${de.rolesShort} im ${de.isms}`,
     roleLabel: de.role,
     memberLabel: 'Person',
-    dutiesLabel: 'Verantwortlich für',
     lead: de.securityOfficer,
-    leadDuties: `den laufenden Betrieb des ${de.isms}: ${de.riskAssessment}, ${de.soa}, Dokumente und interne Audits`,
     leadMissing: `wer das ${de.isms} leitet`,
     reporter: `Berichterstattung an die ${de.management}`,
-    reporterDuties: `die Berichte darüber, wie gut das ${de.isms} funktioniert: bei jeder ${de.managementReview} und sobald etwas Wesentliches geschieht`,
     reporterMissing: `wer an die ${de.management} berichtet`,
+    duties: suggestion(
+      'de',
+      `Wer die ${de.role} „${de.securityOfficer}“ innehat, führt das ${de.isms} im laufenden Betrieb: ${de.riskAssessment}, ${de.soa}, ${de.documents} und interne ${de.audits}. Wer an die ${de.management} berichtet, informiert sie bei jeder ${de.managementReview} und sobald etwas Wesentliches geschieht darüber, wie gut das ${de.isms} funktioniert.`,
+    ),
     deputies: `${de.deputies}:`,
     deputyLabel: de.deputy,
-    deputyRoleMissing: 'die Rolle',
+    deputyRoleMissing: `die ${de.role}`,
     deputyMissing: 'wer vertritt',
-    deputiesMissing: 'wer diese Rollen vertritt, oder dass es keine Vertretung gibt',
-    isolator: 'Rollen in Isolator',
+    deputiesMissing: `wer diese ${de.rolesShort} vertritt, oder dass es keine ${de.deputy} gibt`,
+    isolator: `${de.rolesShort} in Isolator`,
     isolatorText: (asOf: string) => `Stand ${asOf}:`,
     rightsLabel: 'Rechte',
     isolatorMissing: `wer in Isolator am ${de.isms} arbeitet`,
@@ -97,7 +102,7 @@ const wording = {
     asset: de.asset,
     supplier: de.supplier,
     unownedMissing: 'wer verantwortlich ist',
-    ownersMissing: `wer für Risiken, ${de.assets}, ${de.controls} und ${de.suppliers} verantwortlich ist`,
+    ownersMissing: `wer für ${de.risks}, ${de.assets}, ${de.controls} und ${de.suppliers} verantwortlich ist`,
   },
 };
 
@@ -140,10 +145,9 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const name = (id: string | undefined) => memberName(records, id);
 
   const management = lines(answers, 'management');
-  const roleBlock = (role: string, memberId: string | undefined, missing: string, duties: string) => [
+  const roleBlock = (role: string, memberId: string | undefined, missing: string) => [
     `- ${w.roleLabel}: ${role}`,
     `  ${w.memberLabel}: ${name(memberId) ?? gap(missing)}`,
-    `  ${w.dutiesLabel}: ${duties}`,
   ];
 
   const deputies = rows(answers, 'deputies');
@@ -160,8 +164,10 @@ function write(language: Language, { records, answers, today }: DraftInput): str
     ],
     [
       heading(3, w.ismsRoles),
-      ...roleBlock(w.lead, text(answers, 'lead'), w.leadMissing, w.leadDuties),
-      ...roleBlock(w.reporter, text(answers, 'reporter'), w.reporterMissing, w.reporterDuties),
+      ...roleBlock(w.lead, text(answers, 'lead'), w.leadMissing),
+      ...roleBlock(w.reporter, text(answers, 'reporter'), w.reporterMissing),
+      '',
+      w.duties,
       '',
       w.deputies,
       ...(deputies.length

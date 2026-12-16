@@ -1,5 +1,5 @@
 import { lines, memberName, rows, text } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { auditFindingsOf, documentOf } from '../records';
 import { de } from '../terms';
@@ -32,11 +32,13 @@ const wording = {
     criteriaSuggested: (programme: string) => `As set out in the internal audit programme ${programme}.`,
     criteriaMissing: 'the criteria the audit checked against',
     findings: 'Findings',
-    findingsText: 'Findings are recorded as Nonconformities in Isolator, where their correction is followed up.',
+    findingsText: suggestion(
+      'en',
+      'a finding that is a nonconformity is recorded as a Nonconformity in Isolator, where its correction is followed up.',
+    ),
     findingLabel: 'Finding',
     findingMissing: 'what was found',
     nonconformityLabel: 'Nonconformity',
-    nonconformityMissing: 'the Nonconformity it is recorded as in Isolator',
     findingsMissing: 'the findings, or that there were none',
     conclusion: 'Conclusion',
     conclusionMissing: 'what the audit concludes',
@@ -63,11 +65,13 @@ const wording = {
     criteriaSuggested: (programme: string) => `Wie im ${de.auditProgramme} ${programme} festgelegt.`,
     criteriaMissing: `die Kriterien, nach denen das ${de.audit} geprüft hat`,
     findings: de.findings,
-    findingsText: `${de.findings} werden in Isolator als ${de.nonconformities} erfasst und dort bis zur Korrektur nachverfolgt.`,
+    findingsText: suggestion(
+      'de',
+      `Eine ${de.finding}, die eine ${de.nonconformity} ist, wird in Isolator als ${de.nonconformity} erfasst und dort nachverfolgt, bis sie behoben ist.`,
+    ),
     findingLabel: de.finding,
     findingMissing: 'was festgestellt wurde',
     nonconformityLabel: de.nonconformity,
-    nonconformityMissing: `die ${de.nonconformity}, als die sie in Isolator erfasst ist`,
     findingsMissing: `die ${de.findings}, oder dass es keine gab`,
     conclusion: 'Ergebnis',
     conclusionMissing: `was das ${de.audit} ergibt`,
@@ -112,9 +116,10 @@ function write(language: Language, { records, answers }: DraftInput): string {
       ...(findings.length
         ? [
             w.findingsText,
-            ...blocks(findings, [
-              { id: 'finding', label: w.findingLabel, missing: w.findingMissing },
-              { id: 'nonconformity', label: w.nonconformityLabel, missing: w.nonconformityMissing },
+            // An observation that is no nonconformity has no Nonconformity to name.
+            ...findings.flatMap((row) => [
+              `- ${w.findingLabel}: ${row.finding || gap(w.findingMissing)}`,
+              ...(row.nonconformity ? [`  ${w.nonconformityLabel}: ${row.nonconformity}`] : []),
             ]),
           ]
         : [gap(w.findingsMissing)]),
@@ -141,7 +146,7 @@ export const internalAuditReport: DraftTemplate = {
       id: 'findings',
       type: 'table',
       label: 'Findings',
-      hint: 'The rows are the Nonconformities whose “Where it was found” mentions an audit: keep the ones from this audit. Record each new finding as a Nonconformity in Isolator, and give its ref here.',
+      hint: 'The rows are the Nonconformities whose “Where it was found” mentions an audit: keep the ones from this audit. Record each finding that is a nonconformity as a Nonconformity in Isolator and give its ref here; an observation has none.',
       columns: [
         { id: 'finding', type: 'text', label: 'Finding' },
         { id: 'nonconformity', type: 'text', label: 'Nonconformity ref' },

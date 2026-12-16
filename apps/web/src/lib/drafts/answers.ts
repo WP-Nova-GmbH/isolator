@@ -3,9 +3,11 @@ import type {
   Answers,
   ChoiceOption,
   DraftRecords,
+  Language,
   PrefillInput,
   Question,
   Row,
+  Wording,
 } from './types';
 
 // Reading answers for a template. Whatever the dialog sends, a template gets trimmed values and
@@ -52,6 +54,25 @@ export function rows(answers: Answers, id: string): Row[] {
       ),
     )
     .filter((row) => Object.values(row).some(Boolean));
+}
+
+/**
+ * A table row the dialog suggested, with each cell the Member left as suggested written in the
+ * draft's language, since the dialog is in English. The row names its suggestion under
+ * `suggested`, which isn't a column: the dialog keeps it as the Member edits the row.
+ */
+export function suggestedInLanguage(
+  row: Row,
+  suggestions: Readonly<Record<string, Readonly<Record<string, Wording>>>>,
+  language: Language,
+): Row {
+  const suggestion = row.suggested ? suggestions[row.suggested] : undefined;
+  if (!suggestion) return row;
+  const cells = Object.entries(suggestion).map(([column, wording]) => [
+    column,
+    row[column] === wording.en ? wording[language] : (row[column] ?? ''),
+  ]);
+  return { ...row, ...Object.fromEntries(cells) };
 }
 
 /** The name of the Member an answer or a cell holds the id of. */

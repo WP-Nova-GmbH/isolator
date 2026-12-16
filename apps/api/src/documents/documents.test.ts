@@ -3,7 +3,7 @@ import { text } from 'node:stream/consumers';
 import { DOCUMENT_KIND_IDS, DOCUMENT_KINDS, documentKindRefs } from '@isolator/document-kinds';
 import { ConflictException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { AuditTrailService } from '../audit/audit-trail';
 import { ANNEX_A_2022 } from '../controls/annex-a-2022';
 import { createDb } from '../db/client';
@@ -169,6 +169,30 @@ describe('confirming a version', () => {
     await expect(
       documents.update(org.owner, id, input(org.owner.id, { content: 'Changed' })),
     ).rejects.toThrow('new version');
+  });
+
+  // A save and a confirmation at the same moment: each reads the version before the other writes.
+  // Spying on the read hands it what the other request read, which the guard must catch.
+  it('is refused when the text changed after it was checked, so a gap can’t slip through', async () => {
+    const org = await organization();
+    const { id } = await documents.create(org.owner, input(org.owner.id, { content: 'Sites: Berlin' }));
+    const checked = await documents['versions'](org.id, id);
+    await documents.update(org.colleague, id, input(org.owner.id, { content: 'Sites: [[TODO: sites]]' }));
+    vi.spyOn(documents as never as { versions: () => unknown }, 'versions').mockResolvedValueOnce(checked);
+    await expect(documents.confirm(org.owner, id)).rejects.toThrow('changed while it was being confirmed');
+    expect(await documents.get(org.id, id)).toMatchObject({ state: 'Draft', content: 'Sites: [[TODO: sites]]' });
+  });
+
+  it('can’t be undone by a save that read the version while it was a draft', async () => {
+    const org = await organization();
+    const { id } = await documents.create(org.owner, input(org.owner.id, { content: 'Sites: Berlin' }));
+    const read = await documents['latest'](org.id, id);
+    await documents.confirm(org.owner, id);
+    vi.spyOn(documents as never as { latest: () => unknown }, 'latest').mockResolvedValueOnce(read);
+    await expect(
+      documents.update(org.colleague, id, input(org.owner.id, { content: 'Sites: [[TODO: sites]]' })),
+    ).rejects.toThrow('confirmed meanwhile');
+    expect(await documents.get(org.id, id)).toMatchObject({ state: 'Confirmed', content: 'Sites: Berlin' });
   });
 
   it('keeps the title and owner editable on a confirmed version', async () => {

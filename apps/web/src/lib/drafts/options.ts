@@ -3,6 +3,7 @@ import { roleDescriptions, roleLabels, type Role } from '@/lib/members';
 import { treatmentLabels, type RiskTreatment } from '@/lib/risks';
 import { statusLabels, type ImplementationStatus } from '@/lib/soa';
 import { reviewOutcomeLabels, type SupplierReviewOutcome } from '@/lib/suppliers';
+import type { OwnedKind } from './records';
 import { de } from './terms';
 import type { ChoiceOption, Wording } from './types';
 
@@ -52,12 +53,12 @@ export function riskBandRanges(): { band: RiskBand; from: number; to: number }[]
 export const ROLE_RIGHTS: Record<Role, Wording> = {
   administrator: {
     en: roleDescriptions.administrator,
-    de: `Kann alles, was die Rolle „${roleLabels.editor}“ kann, und verwaltet ${de.members} und Einstellungen.`,
+    de: `Kann alles, was die ${de.role} „${roleLabels.editor}“ kann, und verwaltet ${de.members} und Einstellungen.`,
   },
-  editor: { en: roleDescriptions.editor, de: 'Legt Aufzeichnungen an, ändert sie und gibt Bestätigungen.' },
+  editor: { en: roleDescriptions.editor, de: `Legt Aufzeichnungen an, ändert sie und gibt ${de.confirmations}.` },
   reviewer: {
     en: roleDescriptions.reviewer,
-    de: 'Liest alles und gibt Bestätigungen, ändert aber keine Aufzeichnungen.',
+    de: `Liest alles und gibt ${de.confirmations}, ändert aber keine Aufzeichnungen.`,
   },
   auditor: { en: roleDescriptions.auditor, de: 'Liest alles, ändert nichts und ist für nichts verantwortlich.' },
 };
@@ -75,4 +76,15 @@ export const REVIEW_OUTCOMES: Record<SupplierReviewOutcome, Wording> = {
   no_concerns: { en: reviewOutcomeLabels.no_concerns, de: 'Keine Bedenken' },
   concerns: { en: reviewOutcomeLabels.concerns, de: 'Bedenken' },
   stop_using: { en: reviewOutcomeLabels.stop_using, de: 'Nicht mehr nutzen' },
+};
+
+/** A kind of owned record as a draft names it in a list: "risks, Suppliers". */
+export const OWNED_KIND_NAMES: Record<OwnedKind, Wording> = {
+  risks: { en: 'risks', de: de.risks },
+  assets: { en: 'assets', de: de.assets },
+  controls: { en: 'controls', de: de.controls },
+  suppliers: { en: 'Suppliers', de: de.suppliers },
+  incidents: { en: 'Incidents', de: de.incidents },
+  nonconformities: { en: 'Nonconformities', de: de.nonconformities },
+  documents: { en: 'Documents', de: de.documents },
 };

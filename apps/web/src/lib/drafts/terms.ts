@@ -6,6 +6,8 @@ import type { AssetType } from '@/lib/assets';
  * control title comes from DIN EN ISO/IEC 27001.
  *
  * A German template writes `de.supplier`, never the word itself. Add a term here before using it.
+ * A term that starts with a capital, such as `legalEntities`, is a heading: in the middle of a
+ * sentence it would need other endings, so reword the sentence instead.
  */
 export const de = {
   isms: 'ISMS',
@@ -19,6 +21,7 @@ export const de = {
   assets: 'Assets',
   supplier: 'Lieferant',
   suppliers: 'Lieferanten',
+  supplierRegister: 'Lieferantenverzeichnis',
   interfaces: 'Schnittstellen und Abhängigkeiten',
   exclusion: 'Ausschluss',
   exclusions: 'Ausschlüsse',
@@ -55,20 +58,32 @@ export const de = {
   nonconformity: 'Nichtkonformität',
   nonconformities: 'Nichtkonformitäten',
   correctiveActions: 'Korrekturmaßnahmen',
+  correctiveAction: 'Korrekturmaßnahme',
   supplierManagement: 'Lieferantenmanagement',
   internalAudit: 'Internes Audit',
   managementReview: 'Managementbewertung',
   businessProcesses: 'Geschäftsprozesse',
   policy: 'Leitlinie zur Informationssicherheit',
+  /** The policy, once the text has named it. */
+  policyShort: 'Leitlinie',
   management: 'Geschäftsleitung',
   objectives: 'Informationssicherheitsziele',
+  /** The objectives, once the text has named them. */
+  objectivesShort: 'Ziele',
   roles: 'Rollen und Verantwortlichkeiten',
   role: 'Rolle',
+  /** Roles in general: `roles` is the document's name. */
+  rolesShort: 'Rollen',
   deputy: 'Vertretung',
   deputies: 'Vertretungen',
   securityOfficer: 'Informationssicherheitsbeauftragte/r (ISB)',
   members: 'Mitglieder',
   risks: 'Risiken',
+  risk: 'Risiko',
+  riskScore: 'Risikowert',
+  rating: 'Einstufung',
+  treatment: 'Behandlung',
+  treatmentOptions: 'Behandlungsoptionen',
   businessOwner: 'fachlich verantwortlich',
   technicalOwner: 'technisch verantwortlich',
   risksAndOpportunities: 'Risiken und Chancen',
@@ -99,8 +114,10 @@ export const de = {
   likelihood: 'Eintrittswahrscheinlichkeit',
   impact: 'Auswirkung',
   confirmation: 'Bestätigung',
+  confirmations: 'Bestätigungen',
   monitoringPlan: 'Plan für Überwachung und Messung',
   measure: 'Messgröße',
+  measures: 'Messgrößen',
   evidence: 'Nachweise',
   supplierReviews: 'Lieferantenbewertungen',
   riskAssessments: 'Risikobeurteilungen',

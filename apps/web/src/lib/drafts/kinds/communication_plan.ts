@@ -1,21 +1,48 @@
-import { rows } from '../answers';
+import { rows, suggestedInLanguage } from '../answers';
 import { blocks, bullets, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
-import type { DraftInput, DraftRecords, DraftTemplate, Language, Row } from '../types';
+import type { DraftInput, DraftRecords, DraftTemplate, Language, Row, Wording } from '../types';
 
 // Communication on information security (7.4): what, when, with whom, how, and who does it. The
 // table starts with suggested rows the Member keeps or deletes; only what and who are suggested,
 // since how an Organization communicates is for the Member to say. The owners named come from
 // the records.
 
-const SUGGESTED: readonly Row[] = [
-  { what: 'Incident reports', who: 'The Incident’s owner' },
-  { what: 'Nonconformities and their correction', who: 'The Nonconformity’s owner' },
-  { what: 'Results of risk reviews', who: 'The risk owners' },
-  { what: 'The information security policy', who: 'The information security officer' },
-  { what: 'Results of the management review', who: 'The management' },
-].map((row) => ({ what: row.what, when: '', withWhom: '', how: '', who: row.who }));
+/** What and who of each suggested row. A cell the Member leaves as it is drafts in its language. */
+const SUGGESTED = {
+  incidents: {
+    what: { en: 'Incident reports', de: `Gemeldete ${de.incidents}` },
+    who: { en: 'The Incident’s owner', de: `Die für den ${de.incident} verantwortliche Person` },
+  },
+  nonconformities: {
+    what: { en: 'Nonconformities and their correction', de: `${de.nonconformities} und wie sie behoben werden` },
+    who: { en: 'The Nonconformity’s owner', de: `Die für die ${de.nonconformity} verantwortliche Person` },
+  },
+  risks: {
+    what: { en: 'Results of risk reviews', de: `Ergebnisse der ${de.riskAssessments}` },
+    who: { en: 'The risk owners', de: `Die ${de.riskOwner}` },
+  },
+  policy: {
+    what: { en: 'The information security policy', de: `Die ${de.policy}` },
+    who: { en: 'The information security officer', de: de.securityOfficer },
+  },
+  managementReview: {
+    what: { en: 'Results of the management review', de: `Ergebnisse der ${de.managementReview}` },
+    who: { en: 'The management', de: `Die ${de.management}` },
+  },
+} satisfies Record<string, Record<'what' | 'who', Wording>>;
+
+function suggested(): Row[] {
+  return Object.entries(SUGGESTED).map(([id, row]) => ({
+    suggested: id,
+    what: row.what.en,
+    when: '',
+    withWhom: '',
+    how: '',
+    who: row.who.en,
+  }));
+}
 
 const wording = {
   en: {
@@ -83,7 +110,9 @@ function owners(w: (typeof wording)[Language], records: DraftRecords, asOf: stri
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const plan = rows(answers, 'plan');
+  const plan = rows(answers, 'plan')
+    .filter((row) => FIELDS.some((id) => row[id]))
+    .map((row) => suggestedInLanguage(row, SUGGESTED, language));
   const named = owners(w, records, date(language, today));
 
   return compose([
@@ -114,7 +143,7 @@ export const communicationPlan: DraftTemplate = {
         { id: 'how', type: 'text', label: 'How' },
         { id: 'who', type: 'text', label: 'Who' },
       ],
-      prefill: () => SUGGESTED,
+      prefill: suggested,
     },
   ],
   title: { en: wording.en.title, de: wording.de.title },

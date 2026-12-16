@@ -111,6 +111,10 @@ export interface DraftScan {
   asset: string;
   source: 'server' | 'repository';
   failing: number;
+  /** Checks that couldn't run, which never count as passing. */
+  notRun: number;
+  /** The day of the last scan; null while the first is awaited. */
+  lastScanOn: string | null;
 }
 
 export interface DraftRiskAssessment {
@@ -161,7 +165,10 @@ export interface DraftDocument {
   /** The version in force, and the day it was confirmed (yyyy-mm-dd). Null while none is. */
   versionInForce: number | null;
   confirmedOn: string | null;
-  /** The date the latest version itself carries. Null when nobody entered one. */
+  /**
+   * The date the version in force carries, or the latest version while none is in force. Null
+   * when nobody entered one, or when a newer draft keeps the date of the version in force unknown.
+   */
   datedOn: string | null;
 }
 

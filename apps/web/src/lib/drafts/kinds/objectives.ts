@@ -1,5 +1,5 @@
 import { memberName, rows } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
 import type { DraftInput, DraftTemplate, Language } from '../types';
@@ -28,7 +28,7 @@ const wording = {
     },
     candidates: 'Candidates from your records',
     candidatesText: (asOf: string) =>
-      `Suggestion, keep or delete: as of ${asOf}, these records may call for an objective.`,
+      suggestion('en', `as of ${asOf}, these records may call for an objective.`),
     risks: 'Risks above the acceptance threshold:',
     nonconformities: 'Open Nonconformities:',
   },
@@ -36,13 +36,13 @@ const wording = {
     title: de.objectives,
     purpose: 'Zweck',
     purposeText: (organization: string) =>
-      `Dieses Dokument legt die ${de.objectives} von ${organization} fest: was erreicht werden soll, wie es gemessen wird, wer verantwortlich ist, bis wann und mit welchen Mitteln. Die Ziele ergeben sich aus der ${de.policy}.`,
+      `Dieses Dokument legt die ${de.objectives} von ${organization} fest: was erreicht werden soll, wie es gemessen wird, wer verantwortlich ist, bis wann und mit welchen Mitteln. Die ${de.objectivesShort} ergeben sich aus der ${de.policy}.`,
     organizationMissing: `Name der ${de.organization}`,
-    objectives: 'Ziele',
+    objectives: de.objectivesShort,
     objectivesMissing: `die ${de.objectives}`,
     fields: {
-      objective: [de.objective, 'das Ziel'],
-      measure: ['Messgröße', 'wie es gemessen wird'],
+      objective: [de.objective, `das ${de.objective}`],
+      measure: [de.measure, 'wie es gemessen wird'],
       target: ['Zielwert', 'der Zielwert'],
       owner: [de.owner, 'wer verantwortlich ist'],
       due: ['Fällig', 'bis wann'],
@@ -51,8 +51,8 @@ const wording = {
     },
     candidates: 'Vorschläge aus den Aufzeichnungen',
     candidatesText: (asOf: string) =>
-      `Vorschlag, behalten oder löschen: Stand ${asOf} könnten diese Aufzeichnungen ein Ziel nahelegen.`,
-    risks: `Risiken über der ${de.acceptanceThreshold}:`,
+      suggestion('de', `Stand ${asOf} könnten diese Aufzeichnungen ein ${de.objective} nahelegen.`),
+    risks: `${de.risks} über der ${de.acceptanceThreshold}:`,
     nonconformities: `Offene ${de.nonconformities}:`,
   },
 };

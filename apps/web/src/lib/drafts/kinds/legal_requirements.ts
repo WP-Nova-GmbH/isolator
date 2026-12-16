@@ -1,5 +1,5 @@
 import { choice, lines, memberName, text } from '../answers';
-import { bullets, compose, heading } from '../format';
+import { bulletsOrGap, compose, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { REVIEW_INTERVALS } from '../options';
 import { personalDataSuppliersOf } from '../records';
@@ -25,14 +25,15 @@ const wording = {
     laws: 'Laws and regulations',
     lawsMissing: 'the laws and regulations that apply',
     personalDataHint: (names: string) =>
-      `Suggestion, keep or delete: these Suppliers handle personal data for the organization, so data protection law is likely to apply: ${names}.`,
+      suggestion('en', `these Suppliers handle personal data for the organization, so data protection law is likely to apply: ${names}.`),
     contracts: 'Contractual obligations',
     contractsMissing: 'the security obligations in contracts with customers and others',
     certifications: 'Certifications customers require',
     certificationsMissing: 'the certifications or attestations customers require, or that there are none',
     upkeep: 'Keeping this list current',
     upkeepText: (who: string, interval: string) =>
-      `${who} keeps this list current. It is reviewed ${interval}, and whenever a new law, contract or customer requirement comes up.`,
+      `${who} keeps this list current. It is reviewed ${interval}.`,
+    upkeepTrigger: suggestion('en', 'it is also reviewed whenever a new law, contract or customer requirement comes up.'),
     whoMissing: 'who',
     intervalMissing: 'how often',
   },
@@ -48,14 +49,21 @@ const wording = {
     laws: de.laws,
     lawsMissing: 'welche Gesetze und Vorschriften gelten',
     personalDataHint: (names: string) =>
-      `Vorschlag, behalten oder löschen: Diese ${de.suppliers} verarbeiten ${de.personalData} für die ${de.organization}, daher gilt voraussichtlich Datenschutzrecht: ${names}.`,
+      suggestion(
+        'de',
+        `Diese ${de.suppliers} verarbeiten ${de.personalData} für die ${de.organization}, daher gilt voraussichtlich Datenschutzrecht: ${names}.`,
+      ),
     contracts: de.contractualObligations,
     contractsMissing: 'Sicherheitspflichten aus Verträgen mit Kunden und anderen',
     certifications: `${de.certifications}, die Kunden verlangen`,
     certificationsMissing: `${de.certifications} oder Testate, die Kunden verlangen, oder dass es keine gibt`,
     upkeep: 'Pflege dieser Liste',
     upkeepText: (who: string, interval: string) =>
-      `${who} hält diese Liste aktuell. Sie wird ${interval} geprüft und außerdem, sobald ein neues Gesetz, ein neuer Vertrag oder eine neue Kundenanforderung hinzukommt.`,
+      `${who} hält diese Liste aktuell. Sie wird ${interval} geprüft.`,
+    upkeepTrigger: suggestion(
+      'de',
+      'Sie wird außerdem geprüft, sobald ein neues Gesetz, ein neuer Vertrag oder eine neue Kundenanforderung hinzukommt.',
+    ),
     whoMissing: 'wer',
     intervalMissing: 'wie oft',
   },
@@ -64,13 +72,12 @@ const wording = {
 function write(language: Language, { records, answers }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const list = (items: string[], missing: string) => (items.length ? bullets(items) : [gap(missing)]);
 
   const entry = records.soa.find((soaEntry) => soaEntry.ref === CONTROL);
   const soa = entry ? (entry.applicable ? w.soaApplies : w.soaDoesNotApply) : gap(w.soaMissing);
 
   const handlers = personalDataSuppliersOf(records).map((supplier) => supplier.name);
-  const laws = list(lines(answers, 'laws'), w.lawsMissing);
+  const laws = bulletsOrGap(lines(answers, 'laws'), w.lawsMissing);
   if (handlers.length) laws.push('', w.personalDataHint(handlers.join(', ')));
 
   const who = memberName(records, text(answers, 'keeper')) ?? gap(w.whoMissing);
@@ -79,9 +86,9 @@ function write(language: Language, { records, answers }: DraftInput): string {
   return compose([
     [heading(1, w.purpose), w.purposeText(organization), soa],
     [heading(2, w.laws), ...laws],
-    [heading(3, w.contracts), ...list(lines(answers, 'contracts'), w.contractsMissing)],
-    [heading(4, w.certifications), ...list(lines(answers, 'certifications'), w.certificationsMissing)],
-    [heading(5, w.upkeep), w.upkeepText(who, interval)],
+    [heading(3, w.contracts), ...bulletsOrGap(lines(answers, 'contracts'), w.contractsMissing)],
+    [heading(4, w.certifications), ...bulletsOrGap(lines(answers, 'certifications'), w.certificationsMissing)],
+    [heading(5, w.upkeep), w.upkeepText(who, interval), w.upkeepTrigger],
   ]);
 }
 

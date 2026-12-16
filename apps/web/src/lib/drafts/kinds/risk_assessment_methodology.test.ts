@@ -41,6 +41,10 @@ describe('the risk assessment methodology draft', () => {
     expect(draft(riskAssessmentMethodology, 'en', answers)).toContain('As of 2026-12-16: 3 open risks, 2 of them confirmed.');
     expect(draft(riskAssessmentMethodology, 'en', answers)).toContain('Next due: 2027-03-01.');
     expect(draft(riskAssessmentMethodology, 'de', answers)).toContain('Nächste Fälligkeit: 01.03.2027.');
+    expect(draft(riskAssessmentMethodology, 'de', answers)).toContain('Offene Risiken, Stand 16.12.2026: 3, davon bestätigt: 2.');
+    expect(draft(riskAssessmentMethodology, 'de', answers, { risks: records.risks.slice(0, 1) })).toContain(
+      'Offene Risiken, Stand 16.12.2026: 1, davon bestätigt: 1.',
+    );
     expect(draft(riskAssessmentMethodology, 'en', answers, { nextRiskAssessment: null, risks: [] })).toContain(
       'The first one has not been started yet.',
     );

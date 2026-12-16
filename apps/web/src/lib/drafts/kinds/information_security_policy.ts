@@ -1,5 +1,5 @@
 import { choice, lines, memberName, text } from '../answers';
-import { bullets, compose, heading } from '../format';
+import { bullets, compose, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { REVIEW_INTERVALS } from '../options';
 import { documentOf } from '../records';
@@ -38,38 +38,43 @@ const wording = {
     signerText: (signer: string) => `Approved for the management by: ${signer}`,
     signerMissing: 'who',
     reviewText: (interval: string) =>
-      `This policy is reviewed ${interval}, and whenever the organization or its risks change significantly.`,
+      `This policy is reviewed ${interval}.`,
+    reviewTrigger: suggestion('en', 'it is also reviewed whenever the organization or its risks change significantly.'),
     intervalMissing: 'how often',
   },
   de: {
     title: de.policy,
     purpose: 'Zweck',
     purposeText: (organization: string, scope: string) =>
-      `Diese Leitlinie legt fest, wie bei ${organization} die Vertraulichkeit, Integrität und Verfügbarkeit von Informationen geschützt werden. Sie gilt für das ${de.ismsLong} (${de.isms}), dessen ${de.scope} im Dokument „${scope}“ beschrieben ist.`,
+      `Diese ${de.policyShort} legt fest, wie bei ${organization} die Vertraulichkeit, Integrität und Verfügbarkeit von Informationen geschützt werden. Sie gilt für das ${de.ismsLong} (${de.isms}), dessen ${de.scope} im Dokument „${scope}“ beschrieben ist.`,
     everyone: (organization: string) =>
-      `Alle, die für ${organization} arbeiten, halten diese Leitlinie und die darauf aufbauenden Regeln ein.`,
+      `Alle, die für ${organization} arbeiten, halten diese ${de.policyShort} und die darauf aufbauenden Regeln ein.`,
     organizationMissing: `Name der ${de.organization}`,
     scopeMissing: `Titel des Dokuments zum ${de.scope}`,
     commitments: 'Verpflichtungen',
     commitmentsText: (organization: string) => `Die ${de.management} von ${organization} verpflichtet sich,`,
     commitmentList: (organization: string) => [
       `die Gesetze, Vorschriften, Verträge und sonstigen ${de.requirements} an die Informationssicherheit einzuhalten, die für ${organization} gelten;`,
-      `das ${de.isms} laufend zu verbessern: Schwachstellen zu finden und zu beheben und aus jedem ${de.incident} und jedem Audit zu lernen;`,
+      `das ${de.isms} laufend zu verbessern: Schwachstellen zu finden und zu beheben und aus jedem ${de.incident} und jedem ${de.audit} zu lernen;`,
       `${de.objectives} festzulegen, zu messen und regelmäßig zu überprüfen.`,
     ],
-    objectives: 'Ziele',
+    objectives: de.objectivesShort,
     objectivesText: (objectives: string) =>
       `Die ${de.objectives} sind im Dokument „${objectives}“ festgelegt. Dort steht auch, wie sie gemessen und überprüft werden.`,
     objectivesMissing: `Titel des Dokuments, das die ${de.objectives} festlegt`,
     communication: 'Bekanntmachung',
-    staffMissing: `wie alle, die für die ${de.organization} arbeiten, die Leitlinie erhalten`,
-    recipientsText: 'Die Leitlinie geht außerdem an:',
-    recipientsMissing: `wer außerhalb der ${de.organization} die Leitlinie erhält, oder dass niemand sie erhält`,
+    staffMissing: `wie alle, die für die ${de.organization} arbeiten, die ${de.policyShort} erhalten`,
+    recipientsText: `Die ${de.policyShort} geht außerdem an:`,
+    recipientsMissing: `wer außerhalb der ${de.organization} die ${de.policyShort} erhält, oder dass niemand sie erhält`,
     approval: 'Freigabe und Überprüfung',
     signerText: (signer: string) => `Freigegeben für die ${de.management} von: ${signer}`,
     signerMissing: 'wer',
     reviewText: (interval: string) =>
-      `Diese Leitlinie wird ${interval} überprüft und außerdem, wenn sich die ${de.organization} oder ihre Risiken wesentlich ändern.`,
+      `Diese ${de.policyShort} wird ${interval} überprüft.`,
+    reviewTrigger: suggestion(
+      'de',
+      `Sie wird außerdem überprüft, wenn sich die ${de.organization} oder ihre ${de.risks} wesentlich ändern.`,
+    ),
     intervalMissing: 'wie oft',
   },
 };
@@ -95,7 +100,7 @@ function write(language: Language, { records, answers }: DraftInput): string {
       '',
       ...(recipients.length ? [w.recipientsText, ...bullets(recipients)] : [gap(w.recipientsMissing)]),
     ],
-    [heading(5, w.approval), w.signerText(signer), w.reviewText(interval)],
+    [heading(5, w.approval), w.signerText(signer), w.reviewText(interval), w.reviewTrigger],
   ]);
 }
 

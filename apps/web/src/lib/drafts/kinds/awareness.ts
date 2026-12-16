@@ -1,5 +1,5 @@
 import { lines, text } from '../answers';
-import { bullets, compose, date, heading } from '../format';
+import { bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { policyInForce } from '../records';
 import { de } from '../terms';
@@ -31,7 +31,7 @@ const wording = {
     topicsMissing: 'the topics',
     who: 'Who takes part',
     whoText: (organization: string) =>
-      `Everyone who works for ${organization} takes part, not only the people in Isolator.`,
+      suggestion('en', `everyone who works for ${organization} takes part, not only the people in Isolator.`),
     members: (asOf: string, names: string) => `In Isolator, as of ${asOf}: ${names}.`,
   },
   de: {
@@ -40,12 +40,12 @@ const wording = {
     purposeText: (organization: string) =>
       `Dieses Dokument hält fest, wie die Personen, die für ${organization} arbeiten, über Informationssicherheit lernen: die ${de.policy}, wie ihre eigene Arbeit Informationen schützt und was folgt, wenn Regeln nicht eingehalten werden.`,
     organizationMissing: `Name der ${de.organization}`,
-    policy: 'Die Leitlinie',
+    policy: `Die ${de.policyShort}`,
     policyText: (title: string, version: number, confirmedOn: string | null) =>
       `In Kraft ist die ${de.policy} „${title}“, Version ${version}${confirmedOn ? `, bestätigt am ${confirmedOn}` : ''}.`,
     policyMissing: `die geltende ${de.policy}: sie hat noch keine bestätigte Version`,
-    learning: `So lernen alle, die für die ${de.organization} arbeiten, die Leitlinie kennen:`,
-    learningMissing: 'wie die Leitlinie bekannt gemacht wird',
+    learning: `So lernen alle, die für die ${de.organization} arbeiten, die ${de.policyShort} kennen:`,
+    learningMissing: `wie die ${de.policyShort} bekannt gemacht wird`,
     sessions: de.awareness,
     last: `Letzte ${de.training}`,
     next: `Nächste ${de.training}`,
@@ -56,7 +56,7 @@ const wording = {
     topicsMissing: 'die Themen',
     who: 'Wer teilnimmt',
     whoText: (organization: string) =>
-      `Alle, die für ${organization} arbeiten, nehmen teil, nicht nur die Personen in Isolator.`,
+      suggestion('de', `Alle, die für ${organization} arbeiten, nehmen teil, nicht nur die Personen in Isolator.`),
     members: (asOf: string, names: string) => `In Isolator, Stand ${asOf}: ${names}.`,
   },
 };

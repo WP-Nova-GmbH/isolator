@@ -22,7 +22,7 @@ describe('the improvement plan draft', () => {
     expect(content).toContain(
       [
         '2. Corrective actions',
-        'Corrective actions are Tasks on the Nonconformity in Isolator, each with an owner and a due date. Open Nonconformities, as of 2026-12-16:',
+        'Corrective actions are Tasks on the Nonconformity in Isolator, each with an owner and a due date once agreed. Open Nonconformities, as of 2026-12-16:',
         '- NC-001 Backups not tested since spring: open',
         '  - Write a backup test plan: done on 2026-11-10',
         '  - Test the backup restore: open, Ben Krause, due 2027-01-15',

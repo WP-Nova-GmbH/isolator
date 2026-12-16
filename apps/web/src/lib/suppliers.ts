@@ -65,6 +65,8 @@ export interface Supplier {
   assetCount: number;
   state: State<'supplier'>;
   attention: string[];
+  /** Newest first. The Supplier's own page gives each review in full. */
+  reviews: Pick<SupplierReview, 'reviewedOn' | 'outcome'>[];
 }
 
 export interface SupplierFile {

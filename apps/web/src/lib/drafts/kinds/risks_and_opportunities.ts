@@ -1,5 +1,5 @@
 import { lines, memberName, rows } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, bulletsOrGap, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { RISK_BANDS } from '../options';
 import { documentOf } from '../records';
@@ -15,8 +15,9 @@ const wording = {
     title: 'Risks and opportunities',
     purpose: 'Purpose',
     purposeText: (organization: string, context: string, parties: string) =>
-      `This document sets out the risks and opportunities ${organization} addresses so that its information security management system (ISMS) achieves what it is meant to, and the actions planned for them. It builds on the documents “${context}” and “${parties}”.`,
+      `This document sets out the risks and opportunities ${organization} addresses so that its information security management system (ISMS) achieves what it is meant to, and the actions planned for them. It builds on the documents ${context} and ${parties}.`,
     organizationMissing: 'the organization’s name',
+    quoted: (title: string) => `“${title}”`,
     contextMissing: 'the title of the organizational context document',
     partiesMissing: 'the title of the interested parties document',
     information: 'Risks to information',
@@ -46,21 +47,22 @@ const wording = {
     title: de.risksAndOpportunities,
     purpose: 'Zweck',
     purposeText: (organization: string, context: string, parties: string) =>
-      `Dieses Dokument legt fest, welche ${de.risksAndOpportunities} ${organization} angeht, damit das ${de.ismsLong} (${de.isms}) erreicht, wofür es da ist, und welche Schritte dafür geplant sind. Es baut auf den Dokumenten „${context}“ und „${parties}“ auf.`,
+      `Dieses Dokument legt fest, welche ${de.risksAndOpportunities} ${organization} angeht, damit das ${de.ismsLong} (${de.isms}) erreicht, wofür es da ist, und welche Schritte dafür geplant sind. Es baut auf den Dokumenten ${context} und ${parties} auf.`,
     organizationMissing: `Name der ${de.organization}`,
-    contextMissing: `Titel des Dokuments ${de.context}`,
-    partiesMissing: `Titel des Dokuments ${de.interestedParties}`,
-    information: 'Risiken für Informationen',
-    informationText: `Risiken für die Informationen der ${de.organization} werden im ${de.riskRegister} in Isolator beurteilt und behandelt, nicht in diesem Dokument.`,
+    quoted: (title: string) => `„${title}“`,
+    contextMissing: `Titel des Dokuments der Art „${de.context}“`,
+    partiesMissing: `Titel des Dokuments der Art „${de.interestedParties}“`,
+    information: `${de.risks} für Informationen`,
+    informationText: `${de.risks} für die Informationen der ${de.organization} werden im ${de.riskRegister} in Isolator beurteilt und behandelt, nicht in diesem Dokument.`,
     above: (threshold: number, asOf: string) =>
-      `Risiken über der ${de.acceptanceThreshold} von ${threshold}, Stand ${asOf}:`,
+      `${de.risks} über der ${de.acceptanceThreshold} von ${threshold}, Stand ${asOf}:`,
     noneAbove: (threshold: number, asOf: string) =>
-      `Stand ${asOf} liegt kein Risiko über der ${de.acceptanceThreshold} von ${threshold}.`,
+      `Stand ${asOf} liegt kein ${de.risk} über der ${de.acceptanceThreshold} von ${threshold}.`,
     riskLine: (label: string, band: string, owner: string) =>
       `${label} (${band}), ${de.riskOwner}: ${owner}`,
     ownerMissing: de.riskOwner,
-    registerEmpty: `die Risiken für Informationen: das ${de.riskRegister} ist noch leer`,
-    isms: `Risiken für das ${de.isms}`,
+    registerEmpty: `die ${de.risks} für Informationen: das ${de.riskRegister} ist noch leer`,
+    isms: `${de.risks} für das ${de.isms}`,
     ismsMissing: `was das ${de.isms} daran hindern könnte, zu erreichen, wofür es da ist`,
     opportunities: de.opportunities,
     opportunitiesMissing: `die ${de.opportunities} für das ${de.isms}`,
@@ -99,9 +101,9 @@ function informationRisks(w: Words, language: Language, records: DraftRecords, a
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const context = documentOf(records, 'organization_context')?.title ?? gap(w.contextMissing);
-  const parties = documentOf(records, 'interested_parties')?.title ?? gap(w.partiesMissing);
-  const list = (items: string[], missing: string) => (items.length ? bullets(items) : [gap(missing)]);
+  const reference = (title: string | undefined, missing: string) => (title ? w.quoted(title) : gap(missing));
+  const context = reference(documentOf(records, 'organization_context')?.title, w.contextMissing);
+  const parties = reference(documentOf(records, 'interested_parties')?.title, w.partiesMissing);
   const actions = rows(answers, 'actions');
 
   return compose([
@@ -112,8 +114,8 @@ function write(language: Language, { records, answers, today }: DraftInput): str
       '',
       ...informationRisks(w, language, records, date(language, today)),
     ],
-    [heading(3, w.isms), ...list(lines(answers, 'ismsRisks'), w.ismsMissing)],
-    [heading(4, w.opportunities), ...list(lines(answers, 'opportunities'), w.opportunitiesMissing)],
+    [heading(3, w.isms), ...bulletsOrGap(lines(answers, 'ismsRisks'), w.ismsMissing)],
+    [heading(4, w.opportunities), ...bulletsOrGap(lines(answers, 'opportunities'), w.opportunitiesMissing)],
     [
       heading(5, w.actions),
       ...(actions.length

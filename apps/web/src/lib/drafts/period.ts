@@ -1,4 +1,5 @@
 import type { RiskBand } from '@/components/risk-score';
+import { STALE_SCAN_DAYS } from '@/lib/assets';
 import type { ImplementationStatus } from '@/lib/soa';
 import type {
   DraftEvidence,
@@ -34,6 +35,18 @@ export function inPeriod(date: string | null, { from, to }: Period): boolean {
   return date !== null && from <= date && date <= to;
 }
 
+/** Open past its due date, as the Tasks page says: a proposed or cancelled Task never is. */
+export function isOverdue(task: DraftTask, today: string): boolean {
+  return task.state === 'open' && task.dueOn !== null && task.dueOn < today;
+}
+
+/** The yyyy-mm-dd day a number of days before another, counted in UTC like every day here. */
+function daysBefore(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
 export interface PeriodFigures {
   /** What happened within the period. */
   counted: {
@@ -61,6 +74,12 @@ export interface PeriodFigures {
     /** Servers and repositories still scanned. */
     scans: DraftScan[];
     failingChecks: number;
+    /** Scans with checks that couldn't run. */
+    scansNotRun: DraftScan[];
+    /** Scanned, but no scan has arrived yet. */
+    scansAwaited: DraftScan[];
+    /** The last scan is older than the asset pages allow, so its results may be out of date. */
+    scansOverdue: DraftScan[];
     latestRiskAssessment: DraftRiskAssessment | null;
     /** Its date is the day it started. */
     riskAssessmentInProgress: DraftRiskAssessment | null;
@@ -92,9 +111,7 @@ export function periodFigures(records: DraftRecords, period: Period, today: stri
         BANDS.map((band) => [band, records.risks.filter((risk) => (risk.residualBand ?? risk.band) === band).length]),
       ) as Record<RiskBand, number>,
       risksAboveThreshold: records.risks.filter((risk) => risk.aboveThreshold),
-      tasksOverdue: records.tasks.filter(
-        (task) => task.state === 'open' && task.dueOn !== null && task.dueOn < today,
-      ),
+      tasksOverdue: records.tasks.filter((task) => isOverdue(task, today)),
       supplierReviewsOverdue: records.suppliers.filter((supplier) => supplier.nextReviewOn < today),
       controls: {
         applicable: applicable.length,
@@ -105,6 +122,11 @@ export function periodFigures(records: DraftRecords, period: Period, today: stri
       },
       scans: [...records.scans],
       failingChecks: records.scans.reduce((sum, scan) => sum + scan.failing, 0),
+      scansNotRun: records.scans.filter((scan) => scan.notRun > 0),
+      scansAwaited: records.scans.filter((scan) => scan.lastScanOn === null),
+      scansOverdue: records.scans.filter(
+        (scan) => scan.lastScanOn !== null && scan.lastScanOn < daysBefore(today, STALE_SCAN_DAYS),
+      ),
       latestRiskAssessment: completed.at(-1) ?? null,
       riskAssessmentInProgress: records.riskAssessments.filter((assessment) => !assessment.completed).at(-1) ?? null,
     },

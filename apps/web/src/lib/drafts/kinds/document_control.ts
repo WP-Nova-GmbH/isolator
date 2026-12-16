@@ -64,7 +64,7 @@ const wording = {
     ],
     access: 'Zugriff',
     accessText: (organization: string, asOf: string) =>
-      `Die Dokumente von ${organization} in Isolator sehen nur deren ${de.members}. Was jede Rolle darf, Stand ${asOf}:`,
+      `Die Dokumente von ${organization} in Isolator sehen nur deren ${de.members}. Was jede ${de.role} darf, Stand ${asOf}:`,
     rightsLabel: 'Rechte',
     accessMissing: 'wer in Isolator Zugriff auf die Dokumente hat',
     external: 'Dokumente externer Herkunft',

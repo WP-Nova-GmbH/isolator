@@ -1,5 +1,5 @@
 import { memberName, text } from '../answers';
-import { bullets, compose, date, heading } from '../format';
+import { bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { RISK_BANDS, riskBandRanges } from '../options';
 import { de } from '../terms';
@@ -17,8 +17,11 @@ const wording = {
     organizationMissing: 'the organization’s name',
     finding: 'Finding risks',
     findingText: [
-      'Risks are recorded in the risk register in Isolator. Each risk names the assets it affects and has a risk owner, who is accountable for it.',
-      'Risks are looked for wherever the confidentiality, integrity or availability of information could suffer: for the assets in the asset register, for the Suppliers, and for the issues in the organizational context.',
+      'Risks are recorded in the risk register in Isolator. Each risk has a risk owner, who is accountable for it, and can name the assets it affects.',
+      suggestion(
+        'en',
+        'risks are looked for wherever the confidentiality, integrity or availability of information could suffer: for the assets in the asset register, for the Suppliers, and for the issues in the organizational context.',
+      ),
     ],
     rating: 'Rating risks',
     ratingText: 'Each risk is rated on two scales of five levels.',
@@ -53,31 +56,34 @@ const wording = {
     title: de.riskAssessmentMethod,
     purpose: 'Zweck',
     purposeText: (organization: string) =>
-      `Dieses Dokument beschreibt, wie ${organization} Risiken für die eigenen Informationen findet, einstuft und bewertet, damit jede ${de.riskAssessment} gleich abläuft und ihre Ergebnisse mit der vorigen vergleichbar sind.`,
+      `Dieses Dokument beschreibt, wie ${organization} ${de.risks} für die eigenen Informationen findet, einstuft und bewertet, damit jede ${de.riskAssessment} gleich abläuft und ihre Ergebnisse mit der vorigen vergleichbar sind.`,
     organizationMissing: `Name der ${de.organization}`,
-    finding: 'Risiken finden',
+    finding: `${de.risks} finden`,
     findingText: [
-      `Risiken werden im ${de.riskRegister} in Isolator erfasst. Jedes Risiko nennt die betroffenen ${de.assets} und hat einen ${de.riskOwner}, der dafür verantwortlich ist.`,
-      `Risiken werden überall gesucht, wo die Vertraulichkeit, Integrität oder Verfügbarkeit von Informationen leiden könnte: bei den ${de.assets} im ${de.assetRegister}, bei den ${de.suppliers} und bei den Themen im ${de.context}.`,
+      `${de.risks} werden im ${de.riskRegister} in Isolator erfasst. Jedes ${de.risk} hat einen ${de.riskOwner}, der dafür verantwortlich ist, und kann die betroffenen ${de.assets} nennen.`,
+      suggestion(
+        'de',
+        `${de.risks} werden überall gesucht, wo die Vertraulichkeit, Integrität oder Verfügbarkeit von Informationen leiden könnte: bei den ${de.assets} im ${de.assetRegister}, bei den ${de.suppliers} und bei den Themen im ${de.context}.`,
+      ),
     ],
-    rating: 'Risiken einstufen',
-    ratingText: 'Jedes Risiko wird auf zwei Skalen mit je fünf Stufen eingestuft.',
+    rating: `${de.risks} einstufen`,
+    ratingText: `Jedes ${de.risk} wird auf zwei Skalen mit je fünf Stufen eingestuft.`,
     likelihood: `${de.likelihood}:`,
     impact: `${de.impact}:`,
     levelsMissing: `die Namen der Stufen für ${de.likelihood} und ${de.impact}`,
-    score: `Der Risikowert ist ${de.likelihood} mal ${de.impact}, von 1 bis 25. Er fällt in eine von vier ${de.riskBands}:`,
-    evaluating: 'Risiken bewerten',
+    score: `Der ${de.riskScore} ist ${de.likelihood} mal ${de.impact}, von 1 bis 25. Er fällt in eine von vier ${de.riskBands}:`,
+    evaluating: `${de.risks} bewerten`,
     threshold: (threshold: number) =>
-      `Die ${de.acceptanceThreshold} liegt bei ${threshold}. Ein Risiko mit einem höheren Wert braucht eine ${de.riskTreatment}, bevor seine Einstufung bestätigt werden kann. Ein Risiko bis zu diesem Wert kann so akzeptiert werden. Nach der Behandlung wird ein Risiko erneut eingestuft; diese Einstufung ist das verbleibende Risiko.`,
+      `Die ${de.acceptanceThreshold} liegt bei ${threshold}. Ein ${de.risk} mit einem höheren Wert braucht eine ${de.riskTreatment}, bevor seine ${de.rating} bestätigt werden kann. Ein ${de.risk} bis zu diesem Wert kann so akzeptiert werden. Nach der ${de.treatment} wird ein ${de.risk} erneut eingestuft; diese ${de.rating} ist das verbleibende ${de.risk}.`,
     thresholdMissing: `die ${de.acceptanceThreshold}`,
     defaults: `ob diese ${de.riskCriteria}, noch die Vorgaben von Isolator, zur ${de.organization} passen: in Isolator speichern, sobald sie passen`,
-    confirmations: 'Bestätigungen',
-    confirmationsText: `Einstufung und Behandlung jedes Risikos werden in Isolator bestätigt. Isolator hält fest, wer bestätigt hat und wann. Jede Änderung braucht eine neue ${de.confirmation}.`,
+    confirmations: de.confirmations,
+    confirmationsText: `Für jedes ${de.risk} werden ${de.rating} und ${de.treatment} in Isolator bestätigt. Isolator hält fest, wer bestätigt hat und wann. Jede Änderung braucht eine neue ${de.confirmation}.`,
     status: (asOf: string, open: number, confirmed: number) =>
-      `Stand ${asOf}: ${open} offene ${open === 1 ? 'Risiko' : 'Risiken'}, davon ${confirmed} bestätigt.`,
+      `Offene ${de.risks}, Stand ${asOf}: ${open}, davon bestätigt: ${confirmed}.`,
     noRisks: (asOf: string) => `Stand ${asOf} ist das ${de.riskRegister} noch leer.`,
-    when: 'Wann Risiken beurteilt werden',
-    whenText: `Eine ${de.riskAssessment} umfasst das ganze ${de.riskRegister}. Sie lässt sich erst abschließen, wenn jedes offene Risiko bestätigt ist. Beim Abschluss bewahrt Isolator das ${de.riskRegister} in diesem Stand als Kopie auf.`,
+    when: `Wann ${de.risks} beurteilt werden`,
+    whenText: `Eine ${de.riskAssessment} umfasst das ganze ${de.riskRegister}. Sie lässt sich erst abschließen, wenn jedes offene ${de.risk} bestätigt ist. Beim Abschluss bewahrt Isolator das ${de.riskRegister} in diesem Stand als Kopie auf.`,
     yearly: (next: string) =>
       `Eine ${de.riskAssessment} findet einmal im Jahr statt, ein Jahr nach der vorigen. Nächste Fälligkeit: ${next}.`,
     firstNotStarted: `Eine ${de.riskAssessment} findet einmal im Jahr statt, ein Jahr nach der vorigen. Die erste hat noch nicht begonnen.`,

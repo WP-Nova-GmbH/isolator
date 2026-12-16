@@ -202,10 +202,15 @@ export class DocumentsService {
         .set({ title: input.title, kind: input.kind, ownerId: input.ownerId })
         .where(this.scoped(organizationId, id));
       if (input.content !== latest.content || input.datedOn !== latest.datedOn) {
-        await tx
+        // Only while it is a draft: it may have been confirmed since it was read.
+        const [changed] = await tx
           .update(documentVersions)
           .set({ content: input.content, datedOn: input.datedOn })
-          .where(this.scopedVersion(organizationId, latest.id));
+          .where(and(this.scopedVersion(organizationId, latest.id), isNull(documentVersions.confirmedAt)))
+          .returning({ id: documentVersions.id });
+        if (!changed) {
+          throw new ConflictException('This version was confirmed meanwhile. Start a new version to change it.');
+        }
       }
       await recordEvent(tx, member, {
         action: 'document.changed',
@@ -260,10 +265,21 @@ export class DocumentsService {
     }
     const replaced = versions.find((version) => version.confirmedAt);
     await this.db.transaction(async (tx) => {
-      await tx
+      // Only the text checked above: a save or a confirmation since it was read refuses this one.
+      const [confirmed] = await tx
         .update(documentVersions)
         .set({ confirmedAt: new Date(), confirmedById: member.id })
-        .where(this.scopedVersion(member.organizationId, latest.id));
+        .where(
+          and(
+            this.scopedVersion(member.organizationId, latest.id),
+            isNull(documentVersions.confirmedAt),
+            eq(documentVersions.content, latest.content),
+          ),
+        )
+        .returning({ id: documentVersions.id });
+      if (!confirmed) {
+        throw new ConflictException('This version changed while it was being confirmed. Reload it and try again.');
+      }
       await recordEvent(tx, member, {
         action: 'document.confirmed',
         ...this.record(row.document),

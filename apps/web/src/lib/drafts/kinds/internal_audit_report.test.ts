@@ -41,13 +41,13 @@ describe('the internal audit report draft', () => {
     );
   });
 
-  it('lists the findings, says they are recorded as Nonconformities, and marks one without', () => {
+  it('lists the findings, suggests recording nonconformities, and names no Nonconformity for an observation', () => {
     const content = draft(internalAuditReport, 'en', {
       ...answers,
       findings: [...(prefilled.findings as []), { finding: 'Visitor badges not returned', nonconformity: '' }],
     });
     expect(content).toContain(
-      'Findings are recorded as Nonconformities in Isolator, where their correction is followed up.\n- Finding: Backups not tested since spring\n  Nonconformity: NC-001\n- Finding: Visitor badges not returned\n  Nonconformity: [[TODO: the Nonconformity it is recorded as in Isolator]]',
+      'Suggestion, keep or delete: a finding that is a nonconformity is recorded as a Nonconformity in Isolator, where its correction is followed up.\n- Finding: Backups not tested since spring\n  Nonconformity: NC-001\n- Finding: Visitor badges not returned\n\n6. Conclusion',
     );
   });
 

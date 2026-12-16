@@ -56,7 +56,9 @@ describe('the risks and opportunities draft', () => {
 
   it('marks the basis Documents and the answers when they are missing', () => {
     const content = draft(risksAndOpportunities, 'de', {}, { documents: [] });
-    expect(content).toContain('„[[TODO: Titel des Dokuments Organisationskontext]]“');
+    expect(content).toContain(
+      'Es baut auf den Dokumenten [[TODO: Titel des Dokuments der Art „Organisationskontext“]] und [[TODO: Titel des Dokuments der Art „Interessierte Parteien“]] auf.',
+    );
     expect(countGaps(content)).toBe(5);
   });
 });

@@ -101,7 +101,7 @@ const wording = {
       addressed: { label: `Im ${de.isms} berücksichtigt`, missing: `ob das ${de.isms} sie berücksichtigt` },
     },
     suppliers: de.suppliers,
-    suppliersText: (on: string) => `Aus dem Lieferantenverzeichnis, Stand ${on}:`,
+    suppliersText: (on: string) => `Aus dem ${de.supplierRegister}, Stand ${on}:`,
     personalData: `verarbeitet ${de.personalData}`,
     suppliersMissing: `${de.suppliers}, oder dass es keine gibt`,
     climate: `${de.requirements} zum ${de.climateChange}`,
