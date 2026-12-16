@@ -1,11 +1,17 @@
 import type { DocumentKind } from '@isolator/document-kinds';
+import { FileTextIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { DocumentKindSelect } from '@/components/document-kind-select';
+import { DraftDialog, type Draft } from '@/components/draft-dialog';
 import { Field, FieldGrid, FieldSection } from '@/components/field';
 import { OwnerSelect } from '@/components/owner-select';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { DocumentDetail } from '@/lib/documents';
-import { useAppData } from '@/lib/members';
+import { draftTemplate } from '@/lib/drafts';
+import { useAppData, usePermissions } from '@/lib/members';
 
 interface DocumentFieldsProps {
   document?: DocumentDetail;
@@ -18,14 +24,26 @@ interface DocumentFieldsProps {
 /** The fields of a Document. Goes inside a form; documentPayload reads them back out. */
 export function DocumentFields({ document, defaultKind, contentLocked = false }: DocumentFieldsProps) {
   const { me } = useAppData();
+  const { canEdit } = usePermissions();
+  const [kind, setKind] = useState<DocumentKind | null>(document?.kind ?? defaultKind ?? null);
+  // Drafting fills the fields in place, so they stay plain inputs the form reads as typed.
+  const title = useRef<HTMLInputElement>(null);
+  const content = useRef<HTMLTextAreaElement>(null);
+  const [drafting, setDrafting] = useState<{ replacing: boolean } | null>(null);
+  const template = canEdit && !contentLocked ? draftTemplate(kind) : undefined;
+
+  function fill(draft: Draft) {
+    if (content.current) content.current.value = draft.content;
+    if (title.current && !title.current.value.trim()) title.current.value = draft.title;
+  }
 
   return (
     <FieldSection label="Document content">
       <Field label="Title" htmlFor="title">
-        <Input id="title" name="title" defaultValue={document?.title} required />
+        <Input ref={title} id="title" name="title" defaultValue={document?.title} required />
       </Field>
       <Field label="Kind" htmlFor="kind">
-        <DocumentKindSelect id="kind" name="kind" defaultValue={document?.kind ?? defaultKind} />
+        <DocumentKindSelect id="kind" name="kind" defaultValue={kind} onChange={setKind} />
       </Field>
       <FieldGrid>
         <Field label="Owner" htmlFor="ownerId">
@@ -45,19 +63,44 @@ export function DocumentFields({ document, defaultKind, contentLocked = false }:
       <p className="-mt-2 text-xs text-muted-foreground">
         The date on the document itself. When it was added here is kept separately.
       </p>
-      <Field label="Content" htmlFor="content">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex min-h-8 items-end justify-between gap-2">
+          <Label htmlFor="content">Content</Label>
+          {template && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDrafting({ replacing: Boolean(content.current?.value.trim()) })}
+            >
+              <FileTextIcon />
+              Draft from records
+            </Button>
+          )}
+        </div>
         <Textarea
+          ref={content}
           id="content"
           name="content"
           className="min-h-90 read-only:bg-surface-sunken"
           defaultValue={document?.content}
           readOnly={contentLocked}
         />
-      </Field>
+      </div>
       {!contentLocked && (
         <p className="-mt-2 text-xs text-muted-foreground">
-          Write it here, or paste in the text of a document you already have.
+          {template
+            ? 'Write it here, paste in the text of a document you already have, or draft it from your records.'
+            : 'Write it here, or paste in the text of a document you already have.'}
         </p>
+      )}
+      {template && drafting && (
+        <DraftDialog
+          template={template}
+          replacing={drafting.replacing}
+          onFill={fill}
+          onClose={() => setDrafting(null)}
+        />
       )}
     </FieldSection>
   );

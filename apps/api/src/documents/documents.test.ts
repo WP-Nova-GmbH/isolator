@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { text } from 'node:stream/consumers';
 import { DOCUMENT_KIND_IDS, DOCUMENT_KINDS, documentKindRefs } from '@isolator/document-kinds';
+import { ConflictException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { AuditTrailService } from '../audit/audit-trail';
@@ -117,6 +118,35 @@ describe('confirming a version', () => {
     const org = await organization();
     const { id } = await documents.create(org.owner, input(org.owner.id, { content: '  ' }));
     await expect(documents.confirm(org.owner, id)).rejects.toThrow('Add content before confirming.');
+  });
+
+  it('is refused while the text still has gaps, and says how many', async () => {
+    const org = await organization();
+    const gaps = 'Sites: [[TODO: sites]]\nLeitung: [[TODO: Wer leitet das ISMS]]';
+    const { id } = await documents.create(org.owner, input(org.owner.id, { content: gaps }));
+    await expect(documents.confirm(org.owner, id)).rejects.toThrow(ConflictException);
+    await expect(documents.confirm(org.owner, id)).rejects.toThrow(
+      'Fill in the 2 gaps marked [[TODO: …]] before confirming.',
+    );
+    await documents.update(
+      org.owner,
+      id,
+      input(org.owner.id, { content: 'Sites: Berlin\nLeitung: [[TODO: Wer leitet das ISMS]]' }),
+    );
+    await expect(documents.confirm(org.owner, id)).rejects.toThrow(
+      'Fill in the gap marked [[TODO: …]] before confirming.',
+    );
+    expect(await documents.get(org.id, id)).toMatchObject({ state: 'Draft', versionInForce: null });
+  });
+
+  it('goes through once the gaps are filled in', async () => {
+    const org = await organization();
+    const { id } = await documents.create(
+      org.owner,
+      input(org.owner.id, { content: 'Sites: [[TODO: sites]]' }),
+    );
+    await documents.update(org.owner, id, input(org.owner.id, { content: 'Sites: Berlin' }));
+    await expect(documents.confirm(org.owner, id)).resolves.toEqual({ id });
   });
 
   it('takes a draft from before that holds only a file', async () => {

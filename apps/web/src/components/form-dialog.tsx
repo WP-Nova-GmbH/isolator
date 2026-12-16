@@ -37,9 +37,21 @@ interface FormDialogProps {
  * only while it is open: each opening starts from the record as it is now.
  */
 export function FormDialog({ title, description, size = 'md', onClose, children }: FormDialogProps) {
+  // It opens without a Radix trigger, so Radix has nothing to give focus back to on closing. The
+  // button that opened it gets it back instead, if it is still there.
+  const [opener] = useState(() => document.activeElement);
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={sizes[size]}>
+      <DialogContent
+        className={sizes[size]}
+        onCloseAutoFocus={(event) => {
+          if (opener instanceof HTMLElement && opener.isConnected) {
+            event.preventDefault();
+            opener.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {/* Radix warns when a dialog has no description. */}

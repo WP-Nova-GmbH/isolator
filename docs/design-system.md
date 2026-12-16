@@ -189,8 +189,10 @@ Base components live in `components/ui/`. They started as stock shadcn and are o
 | `CopyLink` | `copy-link.tsx` | An invitation link, shown once |
 | `Field`, `FieldGrid`, `FieldSection` | `field.tsx` | Label and control, a grid of them, and a titled group of them: a card on a page, plain inside a dialog |
 | `Facts`, `Fact` | `facts.tsx` | A record's read-only view, laid out like `FieldGrid`. `wide` for notes; `empty` names a missing value |
-| `FormDialog`, `FormDialogBody`, `FormDialogFooter` | `form-dialog.tsx` | A form in a dialog. Render it only while open, so it starts from the record as it is. The form inside takes `className="contents"` |
+| `FormDialog`, `FormDialogBody`, `FormDialogFooter` | `form-dialog.tsx` | A form in a dialog. Render it only while open, so it starts from the record as it is. The form inside takes `className="contents"`. Closing it returns the focus to whatever had it when it opened, such as the button that opened it |
 | `EditDialog` | `form-dialog.tsx` | The Edit button on a record's page and the dialog it opens. Posts the fields with intent=save, and closes once saved |
+| `DraftDialog` | `draft-dialog.tsx` | Opened by **Draft from records**, the button beside a Document's Content field. It shows on the New Document page and in the Edit dialog of a draft version, whenever the kind has a draft, and never on a confirmed version. Loads the records the draft needs, asks the kind's questions and the language, and Fill in puts the text into Content, and into Title if it is empty. Nothing is saved until the Member saves. Over the Edit dialog it warns that Fill in replaces the text, and its form keeps its submit from reaching the form below |
+| `QuestionField`, `TableQuestion`, `AnswerInput` | `question-field.tsx`, `table-question.tsx`, `answer-input.tsx` | A questionnaire's questions, each with its label and hint. A table question is rows of the same few fields: each row a labelled group with its own Remove button, and Add row below. The fields sit side by side and stack on a phone. One empty row always shows |
 | `InvitationDialog` | `invitation-dialog.tsx` | Creates an invitation link and shows it in the dialog, once |
 | `EntryPage` | `entry-page.tsx` | Pages outside the app: claim, sign-in, invitation |
 | `ClerkSignIn` | `clerk-sign-in.tsx` | Clerk's sign-in, inside an `EntryPage` |

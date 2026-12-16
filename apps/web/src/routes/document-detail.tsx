@@ -1,4 +1,9 @@
-import { documentKind, documentKindLabel, documentKindRefs } from '@isolator/document-kinds';
+import {
+  countGaps,
+  documentKind,
+  documentKindLabel,
+  documentKindRefs,
+} from '@isolator/document-kinds';
 import {
   Form,
   Link,
@@ -68,11 +73,18 @@ function confirmationProps(doc: IsmsDocument) {
       text: `Version ${doc.version} is in force, confirmed on ${doc.lastConfirmedAt?.slice(0, 10)}.`,
     };
   }
+  const text = doc.versionInForce
+    ? `Version ${doc.versionInForce} stays in force until you confirm version ${doc.version}.`
+    : `Version ${doc.version} takes effect when you confirm it.`;
+  // The API refuses these too; saying so here spares the Member the round trip.
+  const gaps = countGaps(doc.content);
   return {
-    text: doc.versionInForce
-      ? `Version ${doc.versionInForce} stays in force until you confirm version ${doc.version}.`
-      : `Version ${doc.version} takes effect when you confirm it.`,
+    text:
+      gaps === 0
+        ? text
+        : `${text} ${gaps === 1 ? 'It has 1 gap' : `It has ${gaps} gaps`} marked [[TODO: …]] to fill in first.`,
     action: `Confirm version ${doc.version}`,
+    disabled: gaps > 0,
   };
 }
 

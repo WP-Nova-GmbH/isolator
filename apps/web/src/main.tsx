@@ -32,6 +32,7 @@ import {
   documentDetailLoader,
 } from './routes/document-detail';
 import { DocumentNew, documentNewAction } from './routes/document-new';
+import { draftRecordsLoader } from './routes/draft-records';
 import { Documents, documentsLoader } from './routes/documents';
 import { Evidence, evidenceAction, evidenceLoader } from './routes/evidence';
 import { FileView, fileViewLoader } from './routes/file-view';
@@ -206,6 +207,7 @@ const routes: RouteObject[] = [
           },
           { path: 'documents', loader: documentsLoader, element: <Documents /> },
           { path: 'documents/new', action: documentNewAction, element: <DocumentNew /> },
+          { path: 'drafts/:kind', loader: draftRecordsLoader },
           {
             path: 'documents/:id',
             loader: documentDetailLoader,

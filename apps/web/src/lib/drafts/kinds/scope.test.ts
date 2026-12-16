@@ -1,0 +1,92 @@
+import { countGaps } from '@isolator/document-kinds';
+import { describe, expect, it } from 'vitest';
+import { writeDraft } from '../index';
+import { emptyRecords } from '../records';
+import type { Answers, DraftRecords, Question } from '../types';
+import { scope } from './scope';
+
+const records: DraftRecords = {
+  ...emptyRecords('Acme GmbH'),
+  assets: [
+    { name: 'Customer database', type: 'information', location: 'Berlin office', address: '' },
+    { name: 'Web shop', type: 'software', location: 'AWS eu-central-1', address: '10.0.0.4' },
+    { name: 'Laptops', type: 'hardware', location: 'Berlin office', address: '' },
+    { name: 'Payroll export', type: 'information', location: '', address: '' },
+  ],
+  suppliers: [
+    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true },
+    { ref: 'S-02', name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null },
+  ],
+};
+
+const answers: Answers = {
+  legalEntities: ['Acme GmbH', 'Acme Services GmbH'],
+  sites: 'Berlin office\nAWS eu-central-1',
+  units: 'Software development\nCustomer support',
+  hasExclusions: true,
+  exclusions: [{ exclusion: 'Payroll', reason: 'Run by our tax adviser outside our premises' }],
+};
+
+const today = '2026-12-16';
+const draft = (language: 'en' | 'de', input: Partial<{ records: DraftRecords; answers: Answers }>) =>
+  writeDraft(scope, language, { records, answers, today, ...input }).content;
+
+function prefill(id: string) {
+  const question = scope.questions.find((entry) => entry.id === id) as Question;
+  return question.prefill?.({ records, today });
+}
+
+describe('the scope draft', () => {
+  it('prefills the legal entity with the Organization and the sites with asset locations', () => {
+    expect(prefill('legalEntities')).toEqual(['Acme GmbH']);
+    expect(prefill('sites')).toEqual(['AWS eu-central-1', 'Berlin office']);
+  });
+
+  it.each(['en', 'de'] as const)('in %s, has no gaps when everything is known', (language) => {
+    const content = draft(language, {});
+    expect(countGaps(content)).toBe(0);
+    for (const fact of [
+      'Acme GmbH',
+      'Acme Services GmbH',
+      'Berlin office',
+      'AWS eu-central-1',
+      'Software development',
+      'AWS: Cloud hosting',
+      '- Lexware',
+      'Payroll',
+      'Run by our tax adviser outside our premises',
+    ]) {
+      expect(content).toContain(fact);
+    }
+  });
+
+  it('counts assets by type and dates the count', () => {
+    expect(draft('en', {})).toContain('as of 2026-12-16:\n- Information: 2\n- Software: 1\n- Hardware: 1');
+    expect(draft('de', {})).toContain('Stand 16.12.2026:\n- Informationen: 2\n- Software: 1\n- Hardware: 1');
+  });
+
+  it('never shows a server’s address, which is an IP address or hostname', () => {
+    expect(draft('en', {})).not.toContain('10.0.0.4');
+  });
+
+  it('says nothing is excluded only when the Member said so', () => {
+    expect(draft('en', { answers: { ...answers, hasExclusions: false } })).toContain(
+      'Nothing within the legal entities and sites above is left out of the ISMS.',
+    );
+    const unanswered = draft('en', { answers: { ...answers, hasExclusions: undefined, exclusions: [] } });
+    expect(unanswered).toContain('[[TODO: whether anything is left out of the ISMS, and why]]');
+  });
+
+  it('marks an exclusion without a reason', () => {
+    const content = draft('de', {
+      answers: { ...answers, exclusions: [{ exclusion: 'Lohnabrechnung', reason: '' }] },
+    });
+    expect(content).toContain('- Ausschluss: Lohnabrechnung\n  Begründung: [[TODO: warum es ausgenommen ist]]');
+  });
+
+  it('marks every missing fact with no records and no answers', () => {
+    const content = draft('en', { records: emptyRecords(), answers: {} });
+    expect(countGaps(content)).toBe(7);
+    expect(content).toContain('[[TODO: the organization’s name]]');
+  });
+});

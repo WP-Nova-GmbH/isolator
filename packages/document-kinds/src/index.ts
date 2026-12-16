@@ -200,3 +200,15 @@ export function documentKindLabel(id: string): string {
 export function documentKindRefs(kind: DocumentKindEntry): string[] {
   return [...kind.clauseRefs, ...kind.controlRefs];
 }
+
+/**
+ * Starts a gap: a fact a drafted Document still needs, written `[[TODO: what is missing]]`. The
+ * marker is the same in every language, so a version with gaps can be found and refused
+ * Confirmation wherever its text came from.
+ */
+export const GAP_MARKER = '[[TODO:';
+
+/** How many gaps the text still has. A marker counts even if its closing brackets were lost. */
+export function countGaps(text: string): number {
+  return text.split(GAP_MARKER).length - 1;
+}

@@ -30,7 +30,7 @@ Isolator has to carry an ISMS from nothing to a certificate and beyond. The phas
 - [x] Risk assessments
 - [x] Tasks on risks, SoA entries, Suppliers, Incidents and Nonconformities
 - [x] Readiness checklist on the Overview page
-- [ ] Drafting a Document of a kind from the Organization's own records, as an editable draft a Member confirms (own wording, not ISO text)
+- [ ] Drafting a Document of a kind from the Organization's own records and a few questions, as an editable draft a Member confirms, in English or German (own wording, not ISO text; [ADR 0011](adr/0011-documents-are-drafted-from-records-and-questions.md)). Clause 4 drafts, and gaps block Confirmation; clauses 5–10 are still to come
 
 ## Phase 3 – Operate
 

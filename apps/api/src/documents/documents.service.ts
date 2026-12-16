@@ -1,4 +1,4 @@
-import { DOCUMENT_KIND_IDS } from '@isolator/document-kinds';
+import { DOCUMENT_KIND_IDS, countGaps } from '@isolator/document-kinds';
 import {
   ConflictException,
   Inject,
@@ -248,6 +248,15 @@ export class DocumentsService {
     // A draft from before Documents were written here may hold only an uploaded file.
     if (!latest.content.trim() && !latest.storedFileId) {
       throw new ConflictException('Add content before confirming.');
+    }
+    // A gap is a fact the text still lacks, so a confirmed version an auditor reads has none.
+    const gaps = countGaps(latest.content);
+    if (gaps > 0) {
+      throw new ConflictException(
+        gaps === 1
+          ? 'Fill in the gap marked [[TODO: …]] before confirming.'
+          : `Fill in the ${gaps} gaps marked [[TODO: …]] before confirming.`,
+      );
     }
     const replaced = versions.find((version) => version.confirmedAt);
     await this.db.transaction(async (tx) => {
