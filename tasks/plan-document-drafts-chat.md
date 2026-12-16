@@ -64,12 +64,12 @@ A **Draft with Claude** button beside **Draft from records** opens a chat dialog
 
 ### Phase 3: Docs and a real run
 
-- [ ] Task 9: ADR 0012 and the docs
-- [ ] Task 10: One real conversation per category, with your OK
+- [x] Task 9: ADR 0012 and the docs
+- [x] Task 10: One real conversation per category, with your OK
 
 ### Checkpoint C: complete
 
-- [ ] All success criteria in the spec are met. The spec delta is marked implemented and folded into the V1 spec.
+- [x] All success criteria in the spec are met. The spec delta is marked implemented and folded into the spec, now V2.
 
 ## Risks and mitigations
 

@@ -1,7 +1,7 @@
 # 11. Documents are drafted from records and a questionnaire, and gaps block Confirmation
 
 Date: 2026-12-16
-Status: accepted
+Status: accepted, with its first decision changed by [ADR 0012](0012-documents-can-be-drafted-in-a-chat-with-claude.md)
 
 ## Context
 
@@ -13,7 +13,7 @@ Isolator is self-hosted, and an Organization's records must not leave the instal
 
 ## Decision
 
-- **A questionnaire, not a chat bot or AI.** Each kind of Document with a draft has a template: a few fixed questions and a function that writes the text from the Organization's records, the answers and the day's date. The function reads nothing else, not even the clock, so the same input always gives the same draft, which tests can check. It runs in the browser, and nothing is sent to an outside service.
+- **A questionnaire, not a chat bot or AI.** Each kind of Document with a draft has a template: a few fixed questions and a function that writes the text from the Organization's records, the answers and the day's date. The function reads nothing else, not even the clock, so the same input always gives the same draft, which tests can check. It runs in the browser, and nothing is sent to an outside service. ([ADR 0012](0012-documents-can-be-drafted-in-a-chat-with-claude.md) adds Draft with Claude beside it, on installs that set an API key: a chat fills in the answers to the same questions, and the same templates write the text.)
 - **Our own wording, in English and German.** The templates are written for Isolator. They never quote or closely paraphrase ISO/IEC 27001 or 27002, or a national edition. German terms come from one list (`apps/web/src/lib/drafts/terms.ts`), so the same thing always has the same name. The questions stay in English, like the rest of the interface.
 - **Records are copied as text.** A draft holds names, counts and dates as they were on the day it was drafted, and says so. A Document never changes when a record changes; its next version can be drafted again.
 - **Answers are not stored.** Drafting again asks again. The saved text is the record, and to the API and the Audit trail a drafted version is the same as one typed in.

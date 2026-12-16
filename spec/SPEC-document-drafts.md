@@ -1,6 +1,8 @@
-# Spec: Document drafts — V1
+# Spec: Document drafts — V2
 
 Status: implemented
+
+V2 folds in [Draft a Document in a chat with Claude](SPEC-document-drafts-chat.md): **Draft with Claude**, a chat that fills in the same questions. The delta keeps the details.
 
 ## Objective
 
@@ -12,7 +14,7 @@ The Readiness checklist asks for 23 Documents: 10 the standard requires and 13 I
 
 The Member reads and edits the draft, saves it as a Document version, and confirms it as today. Isolator never confirms anything itself. Where neither records nor answers supply a fact, the draft says so with a visible **gap** instead of guessing, and a version with gaps can't be confirmed.
 
-There is no chat bot and no AI in V1 (see [Decisions](#decisions)).
+V1 had no chat bot and no AI (see [Decisions](#decisions)). V2 adds [Draft with Claude](#draft-with-claude-v2) beside the questionnaire, on installs that set an API key.
 
 ### Users
 
@@ -33,7 +35,7 @@ These come from the review before this spec, on 2026-12-16.
 
 | Decision | Choice | Why |
 |---|---|---|
-| How facts Isolator can't read are collected | **A questionnaire**, with fixed questions per kind in a dialog | It works offline and self-hosted, needs no outside service, gives the same draft for the same input, and can be tested. An AI assistant can later suggest answers to the same questions (deferred). |
+| How facts Isolator can't read are collected | **A questionnaire**, with fixed questions per kind in a dialog | It works offline and self-hosted, needs no outside service, gives the same draft for the same input, and can be tested. V2 adds a chat with Claude that answers the same questions; the templates still write the text. |
 | Draft language | **English and German** | The target customers are German mid-sized businesses. The questions themselves stay English, like the rest of the interface. |
 | V1 scope | **All 23 kinds** on the Readiness checklist | Every Required and Expected row can start from a draft. |
 | Gaps | **`[[TODO: …]]` blocks Confirmation of any Document version**, whether drafted, typed or pasted | No placeholder can end up in a confirmed Document an auditor reads. The marker is unusual enough that text written by hand almost never contains it, and no stored data is needed to tell drafted versions apart. |
@@ -67,6 +69,10 @@ The dialog follows the design system's FormDialog: Cancel and Fill in.
 - **Fill in:** puts the drafted text into the Content field. It also sets the Title if the Title is empty, using a title in the chosen language.
   - Nothing is saved: the Member still clicks Create Document or Save changes. To the API and the Audit trail this is the same as typing the text by hand.
 - **Answers are not stored.** Drafting again asks again. The saved text is the record.
+
+### Draft with Claude (V2)
+
+On an install with `ANTHROPIC_API_KEY`, a **Draft with Claude** button sits beside Draft from records, under the same rules. In a chat, Claude first explains the Document, then asks for the missing facts one at a time. Finish turns the conversation into answers to the kind's questions, the browser checks them against the questions and records, and the kind's template writes the draft, so the same answers give the same text as the questionnaire. Nothing is stored. See [Draft a Document in a chat with Claude](SPEC-document-drafts-chat.md) and [ADR 0012](../docs/adr/0012-documents-can-be-drafted-in-a-chat-with-claude.md).
 
 ### Draft content
 
@@ -264,7 +270,7 @@ Conventions, as in the rest of the repo:
 
 - Any database schema change. None is planned.
 - Any new dependency.
-- Anything that calls an outside service, including AI.
+- Anything that calls an outside service, including AI. Draft with Claude is settled by the delta; a second provider, or AI anywhere else, still needs asking.
 - Changing Confirmation beyond the gap check.
 - Storing questionnaire answers.
 
@@ -273,7 +279,7 @@ Conventions, as in the rest of the repo:
 - Reproduce or closely paraphrase ISO/IEC 27001 or 27002 text, or any national edition. The German wording must never come from DIN EN ISO/IEC 27001.
 - Invent facts about the Organization.
 - Confirm a version automatically.
-- Send Organization data outside the install.
+- Send Organization data outside the install, except what Draft with Claude sends to the Claude endpoint the install sets, as [Draft a Document in a chat with Claude](SPEC-document-drafts-chat.md) lists.
 
 ## Success criteria
 
@@ -289,7 +295,7 @@ Conventions, as in the rest of the repo:
 
 ## Out of scope (deferred)
 
-- **AI assistant** that suggests answers or asks follow-up questions. Waits for the AI provider and data-residency decision in the roadmap, and would build on the same questions.
+- **AI assistant** that suggests answers or asks follow-up questions. Taken up by [Draft a Document in a chat with Claude](SPEC-document-drafts-chat.md), which builds on the same questions.
 - **French drafts.** They follow with the French interface.
 - **Exact figures for any past period.** They need figures recorded over time: stored data and an ADR.
 - **Remembering answers** for the next draft. It needs stored data, so an ADR.

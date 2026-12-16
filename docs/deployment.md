@@ -300,6 +300,38 @@ Isolator then needs to reach `api.github.com` over HTTPS. An Administrator conne
 
 Keep the private key as safe as `CLERK_SECRET_KEY`: it can read every repository the App is installed on. To replace it, generate a new key on the App's page, set it, restart, and delete the old key there.
 
+### Drafting with Claude
+
+Members can draft a Document in a chat with Claude, beside **Draft from records** ([ADR 0012](adr/0012-documents-can-be-drafted-in-a-chat-with-claude.md)). It is off until you set an API key: one from the [Claude Console](https://console.anthropic.com) under **API keys**, or your gateway's key. Add these to `isolator.env` and run `docker compose up -d isolator`:
+
+```sh
+ANTHROPIC_API_KEY=sk-ant-...
+# Optional: a gateway that speaks the Claude Messages API, such as one that keeps requests in the EU.
+# Its address without /v1: Isolator adds /v1/messages itself.
+# ANTHROPIC_BASE_URL=https://claude-gateway.example.com
+# Optional: the model, if your gateway names it differently. This is the default.
+# ANTHROPIC_MODEL=claude-opus-5-5
+```
+
+With `ANTHROPIC_BASE_URL` set, every request goes to your gateway and none to Anthropic directly. The key is sent as the `x-api-key` header, so the gateway must accept it there. Isolator then needs to reach `api.anthropic.com`, or your gateway, over HTTPS. The browser never talks to Claude, so the `Content-Security-Policy` stays as it is.
+
+**What is sent.** Only while a Member uses the chat, and only for the Document they draft:
+
+- the Organization's name;
+- the records that kind of Document needs, such as assets, Suppliers, risks or Tasks, with Members' names where the records name them;
+- the kind's questions and the answers Isolator prefilled;
+- the conversation.
+
+Files, Evidence, the Audit trail and other Organizations' data are never sent. Isolator stores none of it: the conversation is gone when the dialog closes, and the logs only get the status and Anthropic's request ID of a request that failed.
+
+**Before you set the key:**
+
+- Members' names are personal data, and the records can hold more. You need a data processing agreement with Anthropic, or with whoever runs your gateway. Check in their terms how long they keep requests, and whether they use them for training.
+- The key turns the chat on for every Organization on the install. If you host several, tell them first.
+- Every reply is billed to the key's account, and Isolator doesn't show usage. Set a spend limit in the Console.
+
+Claude's replies stream to the browser as they are written. Caddy passes them on as they come; [another proxy](#using-another-proxy) may need setting up.
+
 ## Using another proxy
 
 Remove the `caddy` service, publish `127.0.0.1:3000:3000` on `isolator`, and point your proxy there. The proxy must:
@@ -307,6 +339,7 @@ Remove the `caddy` service, publish `127.0.0.1:3000:3000` on `isolator`, and poi
 - Serve HTTPS at the address in `APP_URL`.
 - Allow request bodies of at least 26 MB. Uploads go up to 25 MB, and nginx allows only 1 MB by default.
 - Add the security headers from the `Caddyfile` above. Isolator doesn't set them itself.
+- For [Drafting with Claude](#drafting-with-claude), pass streamed responses on as they come, and allow a response to take up to 5 minutes. Isolator sends `X-Accel-Buffering: no`, which turns off nginx's buffering for them, but nginx's `proxy_read_timeout` of 60 s can still end a long reply: set it to `300s`.
 
 ## Publishing a new version
 
@@ -368,6 +401,11 @@ Leave `DOCKER_REGISTRY` unset and the image is called `isolator:<version>`. `--a
 | Container keeps restarting, logs say `Set GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET and GITHUB_APP_PRIVATE_KEY together` | One of the three is missing. Set all of them, or none to turn repository scans off. |
 | Logs say `GITHUB_APP_PRIVATE_KEY isn't a private key` | The key lost its line breaks. Write each one as `\n`, as above. |
 | Connecting GitHub ends with `redirect_uri is not associated with this application` | The App's **Callback URL** isn't `APP_URL/github/authorized`. |
+| The chat says `Claude refused this install’s API key` | `ANTHROPIC_API_KEY` is wrong or was revoked, or it is a gateway's key and `ANTHROPIC_BASE_URL` isn't set. |
+| The chat says `Claude doesn’t know the model or address this install is set to` | `ANTHROPIC_MODEL` or `ANTHROPIC_BASE_URL` is wrong for your gateway, or `ANTHROPIC_BASE_URL` ends in `/v1`. |
+| The chat says `Claude can’t be reached from this install right now` | The server can't reach `api.anthropic.com` or your gateway. |
+| The chat says `Claude couldn’t take this request` | Anthropic refused it, for example because the account is out of credit. The logs show the status, and the request ID Anthropic's support asks for. |
+| Claude's replies appear all at once, or the chat says `The connection to Claude ended before the reply was complete` | Your proxy buffers or times out streamed responses. See [Using another proxy](#using-another-proxy). |
 | Lost the setup token | `docker compose logs isolator` shows it. Restarting prints a new one. |
 | Claim doesn't appear | The install is already claimed. The Operator signs in as usual. |
 

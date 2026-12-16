@@ -250,22 +250,22 @@ The work stays on the `document-drafts` branch.
 **Description:** Record the decision and document the settings.
 
 **Acceptance criteria:**
-- [ ] **ADR 0012** ("Documents can be drafted in a chat with Claude"):
+- [x] **ADR 0012** ("Documents can be drafted in a chat with Claude"):
   - Claude fills in the answers, and the templates write the text;
   - the install's key is the only switch;
   - what is sent, and that nothing is kept.
   - It also amends ADR 0011's first decision, with a note added to ADR 0011.
-- [ ] **`docs/deployment.md`:**
+- [x] **`docs/deployment.md`:**
   - the three settings;
   - what is sent;
   - the data processing agreement;
   - the proxy buffering note.
-- [ ] **`docs/roadmap.md`:** the AI provider open question is answered for drafting.
-- [ ] **`docs/design-system.md`:** the chat dialog is listed.
-- [ ] **Specs:** the V1 spec's deferred "AI assistant" line points to the delta.
+- [x] **`docs/roadmap.md`:** the AI provider open question is answered for drafting.
+- [x] **`docs/design-system.md`:** the chat dialog is listed.
+- [x] **Specs:** the V1 spec's deferred "AI assistant" line points to the delta.
 
 **Verification:**
-- [ ] The links resolve, and the wording follows `GLOSSARY.md`.
+- [x] The links resolve, and the wording follows `GLOSSARY.md`.
 
 **Dependencies:** Tasks 1–8
 
@@ -286,11 +286,20 @@ The work stays on the `document-drafts` branch.
 - Finish gives valid answers.
 
 **Acceptance criteria:**
-- [ ] Five conversations run end to end, and any problem in the instructions is fixed.
-- [ ] Afterwards, the delta spec is marked implemented.
+- [x] Five conversations run end to end, and any problem in the instructions is fixed.
+- [x] Afterwards, the delta spec is marked implemented.
 
 **Verification:**
-- [ ] A short report of what each conversation did, and what changed because of it.
+- [x] A short report of what each conversation did, and what changed because of it.
+
+**Report (2026-12-16):** run through your gateway with `claude-opus-5-5`, using the test fixture's records (Acme GmbH) and scripted Member replies. 28 requests, then 6 for a rerun; 2–11 s per turn. Transcripts and drafts: [live-chat-transcripts.md](live-chat-transcripts.md).
+
+- **Organization context:** briefing right; declined to paste the text of 4.1 and explained it in its own words; an unsure climate answer got a follow-up and stayed a gap.
+- **Information security policy:** asked again after "the usual stuff"; declined an off-topic marketing email; took Anna as the approver from the records.
+- **Objectives:** explained why a measure is needed; its own suggested measure wasn't accepted, so it stayed a gap.
+- **Competence (German):** switched to German with the Member; answers in German; a month without a day became a gap, with the month kept in the text.
+- **Management review:** briefing summed up the records correctly and noticed the previous review. **Changed:** the participants, a list of names, came back as Member ids. The answer instructions now ask for ids only where a question or column asks for a Member; a test pins it, and a rerun gave the names.
+- No invented facts and no standard text in any of them. Cache reads were patchy through the gateway, which looks like it spreads requests over several accounts.
 
 **Dependencies:** Task 9, and your OK and a key
 
@@ -298,4 +307,4 @@ The work stays on the `document-drafts` branch.
 
 ### Checkpoint C: complete
 
-- [ ] Every success criterion in the spec is met. `npm run typecheck`, `npm test` and `npm run build` pass.
+- [x] Every success criterion in the spec is met. `npm run typecheck`, `npm test` and `npm run build` pass.

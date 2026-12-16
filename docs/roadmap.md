@@ -58,4 +58,4 @@ Isolator has to carry an ISMS from nothing to a certificate and beyond. The phas
 - Written permission from ISO/IEC, or DIN Media in Germany, for the Annex A references and titles. Until then they ship excluded from the MIT licence, see NOTICE.
 - How long the Audit trail is kept, and how personal data is erased from it.
 - Background jobs: pg-boss (Postgres only) vs. BullMQ (Redis).
-- AI provider, data residency, and how customer data is kept out of training.
+- AI provider, data residency, and how customer data is kept out of training. Settled for drafting Documents by [ADR 0012](adr/0012-documents-can-be-drafted-in-a-chat-with-claude.md): the Claude API, with a key and an optional gateway set per install. Whoever runs the install needs a data processing agreement. Still open for AI anywhere else.

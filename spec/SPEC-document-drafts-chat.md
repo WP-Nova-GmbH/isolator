@@ -1,6 +1,6 @@
 # Spec Delta: Draft a Document in a chat with Claude
 
-Status: approved
+Status: implemented
 
 Changes [Document drafts — V1](SPEC-document-drafts.md). Everything not named here stays as that spec says.
 
