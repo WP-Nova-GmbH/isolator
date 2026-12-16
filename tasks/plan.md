@@ -15,7 +15,7 @@ A Member can start any of the 23 Documents on the Readiness checklist from a dra
 | 3 | 21–26 | Incidents, Nonconformities and the policy in force in the records | 5 (clause 7) |
 | 4 | 27–36 | `doneAt` on the Tasks list; the reporting period; Tasks, Evidence, Supplier reviews and scans in the records | 6 (clauses 9–10) |
 
-Each batch ends with typecheck, tests and build, your review, and a commit pushed on main. The tasks of a later batch are checked again at the checkpoint before it, since a batch may teach us something that changes them.
+Each batch ends with typecheck, tests and build, your review, and a commit on the `document-drafts` branch. The tasks of a later batch are checked again at the checkpoint before it, since a batch may teach us something that changes them.
 
 ## Architecture decisions
 
@@ -78,7 +78,7 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [x] 10 Legal requirements (4.2, A.5.31)
 - [x] 11 Process overview (4.4)
 - [x] 12 ADR 0011, design system, glossary and roadmap
-- [ ] **Checkpoint C:** batch 1 done; review, commit and push
+- [x] **Checkpoint C:** batch 1 done; review and commit
 
 ### Batch 2: clauses 5–6
 - [ ] 13 Records: risks, criteria, owners, Document titles
@@ -90,7 +90,7 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [ ] 18 Risk treatment methodology (6.1.3)
 - [ ] 19 Information security objectives (6.2)
 - [ ] 20 ISMS change plan (6.3)
-- [ ] **Checkpoint E:** batch 2 done; review, commit and push
+- [ ] **Checkpoint E:** batch 2 done; review and commit
 
 ### Batch 3: clause 7
 - [ ] 21 Records: Incidents, Nonconformities, all owners, policy in force
@@ -100,7 +100,7 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [ ] 24 Awareness records (7.3)
 - [ ] 25 Communication plan (7.4)
 - [ ] 26 Document control (7.5.3)
-- [ ] **Checkpoint G:** batch 3 done; review, commit and push
+- [ ] **Checkpoint G:** batch 3 done; review and commit
 
 ### Batch 4: clauses 9–10
 - [ ] 27 API: the Tasks list returns `doneAt`
@@ -115,7 +115,7 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [ ] 34 Management review (9.3)
 - [ ] 35 Improvement plan (10.1)
 - [ ] 36 Finish: no pending kinds, roadmap, spec implemented, ADR checked
-- [ ] **Checkpoint J:** batch 4 done; review, commit and push
+- [ ] **Checkpoint J:** batch 4 done; review and commit
 
 ## Risks and mitigations
 

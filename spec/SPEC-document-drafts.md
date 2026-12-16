@@ -39,7 +39,7 @@ These come from the review before this spec, on 2026-12-16.
 | Gaps | **`[[TODO: …]]` blocks Confirmation of any Document version**, whether drafted, typed or pasted | No placeholder can end up in a confirmed Document an auditor reads. The marker is unusual enough that text written by hand almost never contains it, and no stored data is needed to tell drafted versions apart. |
 | German review | **No separate language review.** The German ships after the normal code review. | Faster. The cost is a higher risk of awkward or unusual terms, so the templates take their German terms from one shared list (see [Draft content](#draft-content)). |
 | Figures in reports | **Dated where possible.** Records that carry dates are counted for the chosen period; everything else is taken as of the day drafted, and the draft says which is which. | Exact figures for any past period would need stored history: new data and an ADR. Deferred. |
-| Delivery | **Four batches**, each committed and pushed on main after you review it (see [Delivery](#delivery)) | 23 kinds in two languages is too much text to review at once. |
+| Delivery | **Four batches**, each committed on the `document-drafts` branch after you review it (see [Delivery](#delivery)) | 23 kinds in two languages is too much text to review at once. |
 | Where a draft starts | **A Draft from records button beside Content**, on the New Document page and in the Edit dialog of a draft version. Decided while planning, on 2026-12-16 | One way in for both pages, and the draft lands in a form, since nothing is saved until the Member saves. The ⋯ menu is for closing, ending or deleting a record, and every action there saves at once. A button in the page header would need a second way in for the New Document page. |
 
 These decisions are hard to reverse, so they get [ADR 0011](../docs/adr/) as part of this work.
@@ -300,7 +300,7 @@ Conventions, as in the rest of the repo:
 
 ## Delivery
 
-Four batches. Each one works on its own, is reviewed by you, and is committed and pushed on main before the next starts.
+Four batches. Each one works on its own, is reviewed by you, and is committed on the `document-drafts` branch before the next starts. The branch goes to main through a pull request when you decide.
 
 | Batch | What it adds |
 |---|---|

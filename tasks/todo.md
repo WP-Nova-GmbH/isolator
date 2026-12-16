@@ -359,7 +359,7 @@ Every kind task (3, 8–11, 14–20, 22–26, 30–35) has the same definition o
 ### Checkpoint C, batch 1 done
 - [ ] `npm run typecheck`, `npm test` and `npm run build` pass
 - [ ] 5 kinds draft in English and German, and 18 are pending
-- [ ] You review it, then it's committed and pushed on main: `feat(api,web): draft clause 4 Documents from records`
+- [ ] You review it, then it's committed on the `document-drafts` branch: `feat(api,web): draft clause 4 Documents from records`
 
 ---
 
@@ -523,7 +523,7 @@ Every kind task (3, 8–11, 14–20, 22–26, 30–35) has the same definition o
 ### Checkpoint E, batch 2 done
 - [ ] `npm run typecheck`, `npm test` and `npm run build` pass
 - [ ] 12 kinds draft and 11 are pending. The roadmap notes clauses 5–6.
-- [ ] You review it, then it's committed and pushed on main: `feat(web): draft clause 5–6 Documents from records`
+- [ ] You review it, then it's committed on the `document-drafts` branch: `feat(web): draft clause 5–6 Documents from records`
 
 ---
 
@@ -641,7 +641,7 @@ Every kind task (3, 8–11, 14–20, 22–26, 30–35) has the same definition o
 ### Checkpoint G, batch 3 done
 - [ ] `npm run typecheck`, `npm test` and `npm run build` pass
 - [ ] 17 kinds draft and 6 are pending. The roadmap notes clause 7.
-- [ ] You review it, then it's committed and pushed on main: `feat(web): draft clause 7 Documents from records`
+- [ ] You review it, then it's committed on the `document-drafts` branch: `feat(web): draft clause 7 Documents from records`
 
 ---
 
@@ -865,4 +865,4 @@ Every kind task (3, 8–11, 14–20, 22–26, 30–35) has the same definition o
 ### Checkpoint J, batch 4 done
 - [ ] `npm run typecheck`, `npm test` and `npm run build` pass
 - [ ] All 23 kinds draft in English and German
-- [ ] You review it, then it's committed and pushed on main: `feat(api,web): draft clause 9–10 Documents from records`
+- [ ] You review it, then it's committed on the `document-drafts` branch: `feat(api,web): draft clause 9–10 Documents from records`
