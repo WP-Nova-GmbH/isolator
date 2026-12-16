@@ -50,10 +50,18 @@ export interface DraftSoaEntry {
   ownerId: string | null;
 }
 
-/** An open Nonconformity. */
 export interface DraftNonconformity {
   ref: string;
   title: string;
+  ownerId: string;
+  open: boolean;
+}
+
+export interface DraftIncident {
+  ref: string;
+  title: string;
+  ownerId: string;
+  open: boolean;
 }
 
 /** An open risk. */
@@ -88,8 +96,12 @@ export interface DraftRiskCriteria {
 export interface DraftDocument {
   title: string;
   kind: DocumentKind;
+  ownerId: string;
   /** Has a confirmed version in force. */
   inForce: boolean;
+  /** The version in force, and the day it was confirmed (yyyy-mm-dd). Null while none is. */
+  versionInForce: number | null;
+  confirmedOn: string | null;
 }
 
 /**
@@ -105,7 +117,10 @@ export interface DraftRecords {
   risks: readonly DraftRisk[];
   /** Null when not loaded. */
   riskCriteria: DraftRiskCriteria | null;
+  /** Open and closed. */
   nonconformities: readonly DraftNonconformity[];
+  /** Open and closed. */
+  incidents: readonly DraftIncident[];
   /** When the next Risk assessment is due. Null before the first one. */
   nextRiskAssessment: string | null;
   documents: readonly DraftDocument[];
@@ -120,6 +135,7 @@ export type RecordSource =
   | 'riskCriteria'
   | 'riskAssessments'
   | 'nonconformities'
+  | 'incidents'
   | 'documents';
 
 /** A table row: a value per column id. A Member column holds the Member's id. */

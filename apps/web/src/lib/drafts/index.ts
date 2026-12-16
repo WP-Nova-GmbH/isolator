@@ -1,11 +1,16 @@
 import type { DocumentKind } from '@isolator/document-kinds';
+import { awareness } from './kinds/awareness';
 import { changePlan } from './kinds/change_plan';
+import { communicationPlan } from './kinds/communication_plan';
+import { competence } from './kinds/competence';
+import { documentControl } from './kinds/document_control';
 import { informationSecurityPolicy } from './kinds/information_security_policy';
 import { interestedParties } from './kinds/interested_parties';
 import { legalRequirements } from './kinds/legal_requirements';
 import { objectives } from './kinds/objectives';
 import { organizationContext } from './kinds/organization_context';
 import { processOverview } from './kinds/process_overview';
+import { resourcePlan } from './kinds/resource_plan';
 import { riskAssessmentMethodology } from './kinds/risk_assessment_methodology';
 import { riskTreatmentMethodology } from './kinds/risk_treatment_methodology';
 import { risksAndOpportunities } from './kinds/risks_and_opportunities';
@@ -30,11 +35,11 @@ export const DRAFT_KINDS: Partial<Record<DocumentKind, DraftTemplate | 'pending'
   risk_treatment_methodology: riskTreatmentMethodology,
   objectives,
   change_plan: changePlan,
-  resource_plan: 'pending',
-  competence: 'pending',
-  awareness: 'pending',
-  communication_plan: 'pending',
-  document_control: 'pending',
+  resource_plan: resourcePlan,
+  competence,
+  awareness,
+  communication_plan: communicationPlan,
+  document_control: documentControl,
   monitoring_plan: 'pending',
   performance_report: 'pending',
   audit_programme: 'pending',

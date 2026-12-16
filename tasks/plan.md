@@ -93,14 +93,14 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [x] **Checkpoint E:** batch 2 done; review and commit
 
 ### Batch 3: clause 7
-- [ ] 21 Records: Incidents, Nonconformities, all owners, policy in force
-- [ ] 22 Resource plan (7.1)
-- [ ] 23 Competence records (7.2)
-- [ ] **Checkpoint F:** tests pass; the competence table prefilled on the harness
-- [ ] 24 Awareness records (7.3)
-- [ ] 25 Communication plan (7.4)
-- [ ] 26 Document control (7.5.3)
-- [ ] **Checkpoint G:** batch 3 done; review and commit
+- [x] 21 Records: Incidents, Nonconformities, all owners, policy in force
+- [x] 22 Resource plan (7.1)
+- [x] 23 Competence records (7.2)
+- [x] **Checkpoint F:** tests pass; the competence table prefilled on the harness
+- [x] 24 Awareness records (7.3)
+- [x] 25 Communication plan (7.4)
+- [x] 26 Document control (7.5.3)
+- [x] **Checkpoint G:** batch 3 done; review and commit
 
 ### Batch 4: clauses 9–10
 - [ ] 27 API: the Tasks list returns `doneAt`

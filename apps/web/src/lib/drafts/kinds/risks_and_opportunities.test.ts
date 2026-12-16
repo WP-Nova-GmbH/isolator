@@ -1,7 +1,7 @@
 import { countGaps } from '@isolator/document-kinds';
 import { describe, expect, it } from 'vitest';
 import type { Answers, DraftDocument } from '../types';
-import { draft, records } from './fixture';
+import { doc, draft, records } from './fixture';
 import { risksAndOpportunities } from './risks_and_opportunities';
 
 const answers: Answers = {
@@ -12,8 +12,8 @@ const answers: Answers = {
 
 const documents: DraftDocument[] = [
   ...records.documents,
-  { title: 'Context of Acme', kind: 'organization_context', inForce: true },
-  { title: 'Our interested parties', kind: 'interested_parties', inForce: true },
+  doc('Context of Acme', 'organization_context', true),
+  doc('Our interested parties', 'interested_parties', true),
 ];
 
 describe('the risks and opportunities draft', () => {

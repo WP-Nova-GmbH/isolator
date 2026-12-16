@@ -1,9 +1,22 @@
 import { writeDraft } from '../index';
-import type { Answers, DraftRecords, DraftTemplate, Language } from '../types';
+import type { DocumentKind } from '@isolator/document-kinds';
+import type { Answers, DraftDocument, DraftRecords, DraftTemplate, Language } from '../types';
 
 // Records for the kinds' tests: a small company with a bit of everything.
 
 export const today = '2026-12-16';
+
+/** A Document; one in force has version 1, confirmed on 2 November 2026. */
+export function doc(title: string, kind: DocumentKind, inForce: boolean, ownerId = 'm1'): DraftDocument {
+  return {
+    title,
+    kind,
+    ownerId,
+    inForce,
+    versionInForce: inForce ? 1 : null,
+    confirmedOn: inForce ? '2026-11-02' : null,
+  };
+}
 
 export const records: DraftRecords = {
   organizationName: 'Acme GmbH',
@@ -38,12 +51,19 @@ export const records: DraftRecords = {
     impactLevels: ['Negligible', 'Minor', 'Moderate', 'Major', 'Severe'],
     saved: true,
   },
-  nonconformities: [{ ref: 'NC-001', title: 'Backups not tested since spring' }],
+  nonconformities: [
+    { ref: 'NC-001', title: 'Backups not tested since spring', ownerId: 'm2', open: true },
+    { ref: 'NC-002', title: 'Visitor log missing', ownerId: 'm1', open: false },
+  ],
+  incidents: [
+    { ref: 'INC-001', title: 'Phishing mail clicked', ownerId: 'm2', open: true },
+    { ref: 'INC-002', title: 'Lost USB stick', ownerId: 'm1', open: false },
+  ],
   nextRiskAssessment: '2027-03-01',
   documents: [
-    { title: 'Audit programme 2027', kind: 'audit_programme', inForce: false },
-    { title: 'Management review 2026', kind: 'management_review', inForce: true },
-    { title: 'Scope of the ISMS', kind: 'scope', inForce: true },
+    doc('Audit programme 2027', 'audit_programme', false),
+    doc('Management review 2026', 'management_review', true, 'm2'),
+    doc('Scope of the ISMS', 'scope', true),
   ],
 };
 

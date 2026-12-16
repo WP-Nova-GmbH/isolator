@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from 'react-router';
 import { api, ApiError } from '@/lib/api';
 import type { Asset } from '@/lib/assets';
 import type { IsmsDocument } from '@/lib/documents';
+import type { Incident } from '@/lib/incidents';
 import { draftTemplate } from '@/lib/drafts';
 import type { LoadedRecords } from '@/lib/drafts/records';
 import type { Nonconformity } from '@/lib/nonconformities';
@@ -21,8 +22,9 @@ const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
     riskAssessments: await api<RiskAssessmentList>('/risk-assessments'),
   }),
   nonconformities: async () => ({
-    nonconformities: await api<Nonconformity[]>('/nonconformities?state=open'),
+    nonconformities: await api<Nonconformity[]>('/nonconformities'),
   }),
+  incidents: async () => ({ incidents: await api<Incident[]>('/incidents') }),
   documents: async () => ({ documents: await api<IsmsDocument[]>('/documents') }),
 };
 

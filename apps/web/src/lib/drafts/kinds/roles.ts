@@ -1,7 +1,8 @@
-import { roleDescriptions, roleLabels, type Role } from '@/lib/members';
+import { roleLabels } from '@/lib/members';
 import { lines, memberName, rows, text } from '../answers';
 import { blocks, bullets, compose, date, heading } from '../format';
 import { gap } from '../gaps';
+import { ROLE_RIGHTS } from '../options';
 import { membersByRole, ownershipOf, unownedOf } from '../records';
 import { de } from '../terms';
 import type { DraftInput, DraftRecords, DraftTemplate, Language } from '../types';
@@ -9,17 +10,6 @@ import type { DraftInput, DraftRecords, DraftTemplate, Language } from '../types
 // Roles, responsibilities and authorities (5.3): who leads the ISMS and reports on it, what each
 // Member may do in Isolator, and who owns which risks, assets, controls and Suppliers. Nothing
 // owned by nobody is left out: it is listed with a gap.
-
-/** What each Role may do in Isolator. English as the interface says it; German in our words. */
-const roleRights: Record<Language, Record<Role, string>> = {
-  en: roleDescriptions,
-  de: {
-    administrator: `Kann alles, was die Rolle „${roleLabels.editor}“ kann, und verwaltet ${de.members} und Einstellungen.`,
-    editor: 'Legt Aufzeichnungen an, ändert sie und gibt Bestätigungen.',
-    reviewer: 'Liest alles und gibt Bestätigungen, ändert aber keine Aufzeichnungen.',
-    auditor: 'Liest alles, ändert nichts und ist für nichts verantwortlich.',
-  },
-};
 
 const wording = {
   en: {
@@ -188,7 +178,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
             w.isolatorText(asOf),
             ...byRole.flatMap(({ role, members }) => [
               `- ${roleLabels[role]}: ${members.map((member) => member.name).join(', ')}`,
-              `  ${w.rightsLabel}: ${roleRights[language][role]}`,
+              `  ${w.rightsLabel}: ${ROLE_RIGHTS[role][language]}`,
             ]),
           ]
         : [gap(w.isolatorMissing)]),

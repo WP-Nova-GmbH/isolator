@@ -70,11 +70,12 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   };
 
   const risks = records.risks.filter((risk) => risk.aboveThreshold);
+  const nonconformities = records.nonconformities.filter((nonconformity) => nonconformity.open);
   const candidates = [
     ...(risks.length ? [w.risks, ...bullets(risks.map((risk) => `${risk.ref} ${risk.title}`))] : []),
-    ...(risks.length && records.nonconformities.length ? [''] : []),
-    ...(records.nonconformities.length
-      ? [w.nonconformities, ...bullets(records.nonconformities.map((nc) => `${nc.ref} ${nc.title}`))]
+    ...(risks.length && nonconformities.length ? [''] : []),
+    ...(nonconformities.length
+      ? [w.nonconformities, ...bullets(nonconformities.map((nc) => `${nc.ref} ${nc.title}`))]
       : []),
   ];
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '@/lib/assets';
 import type { IsmsDocument } from '@/lib/documents';
+import type { Incident } from '@/lib/incidents';
 import type { Nonconformity } from '@/lib/nonconformities';
 import type { Risk, RiskCriteria } from '@/lib/risks';
 import type { SoaEntry } from '@/lib/soa';
@@ -13,6 +14,7 @@ import {
   membersByRole,
   ownershipOf,
   personalDataSuppliersOf,
+  policyInForce,
   shapeRecords,
   sitesOf,
   unownedOf,
@@ -105,7 +107,9 @@ describe('shaping records for a draft', () => {
   it('keeps only active records, sorted', () => {
     expect(records.assets.map((entry) => entry.name)).toEqual(['CRM', 'Laptops', 'Web shop']);
     expect(records.suppliers.map((entry) => entry.name)).toEqual(['AWS', 'Personio']);
-    expect(records.documents).toEqual([{ title: 'Scope of the ISMS', kind: 'scope', inForce: true }]);
+    expect(records.documents).toEqual([
+      { title: 'Scope of the ISMS', kind: 'scope', ownerId: 'm1', inForce: true, versionInForce: 1, confirmedOn: null },
+    ]);
     expect(records.soa.map((entry) => entry.ref)).toEqual(['A.5.2', 'A.5.10']);
   });
 
@@ -224,6 +228,9 @@ describe('owners in a draft', () => {
         technicalAssets: [],
         controls: ['A.5.1'],
         suppliers: [],
+        incidents: [],
+        nonconformities: [],
+        documents: [],
       },
       {
         member: { id: 'm2', name: 'Ben Krause', role: 'editor' },
@@ -232,6 +239,9 @@ describe('owners in a draft', () => {
         technicalAssets: ['CRM', 'Laptops'],
         controls: [],
         suppliers: ['AWS'],
+        incidents: [],
+        nonconformities: [],
+        documents: [],
       },
     ]);
   });
@@ -269,20 +279,77 @@ describe('a Document of a kind', () => {
   });
 });
 
-describe('Nonconformities in a draft', () => {
+describe('Incidents and Nonconformities in a draft', () => {
   const nonconformity = (ref: string, closedAt: string | null): Nonconformity => ({
     ref, title: `Finding ${ref}`, foundIn: 'Internal audit 2026', foundOn: '2026-10-01', ownerId: 'm1',
     ownerName: 'Anna Weber', openTasks: 0, closedAt, closedBy: null, closedReason: null, state: 'Open',
   });
 
-  it('keeps the open ones, sorted by ref', () => {
-    const { nonconformities } = shapeRecords(
-      { nonconformities: [nonconformity('NC-010', null), nonconformity('NC-002', null), nonconformity('NC-003', '2026-11-01')] },
+  const incident = (ref: string, closedAt: string | null, ownerId = 'm2'): Incident => ({
+    ref, title: `Incident ${ref}`, occurredOn: '2026-09-01', ownerId, ownerName: '', risk: null,
+    closedAt, closedBy: null, closedReason: null, state: 'Investigating',
+  });
+
+  it('keeps open and closed ones, sorted by ref, and says which are open', () => {
+    const { nonconformities, incidents } = shapeRecords(
+      {
+        nonconformities: [nonconformity('NC-010', null), nonconformity('NC-002', '2026-11-01')],
+        incidents: [incident('INC-003', null), incident('INC-001', '2026-10-01')],
+      },
       app,
     );
     expect(nonconformities).toEqual([
-      { ref: 'NC-002', title: 'Finding NC-002' },
-      { ref: 'NC-010', title: 'Finding NC-010' },
+      { ref: 'NC-002', title: 'Finding NC-002', ownerId: 'm1', open: false },
+      { ref: 'NC-010', title: 'Finding NC-010', ownerId: 'm1', open: true },
     ]);
+    expect(incidents.map(({ ref, open }) => [ref, open])).toEqual([
+      ['INC-001', false],
+      ['INC-003', true],
+    ]);
+  });
+
+  it('counts open Incidents and Nonconformities, and Documents, as owned', () => {
+    const records = shapeRecords(
+      {
+        nonconformities: [nonconformity('NC-001', null), nonconformity('NC-002', '2026-11-01')],
+        incidents: [incident('INC-001', null), incident('INC-002', '2026-10-01')],
+        documents: [document('Policy', { kind: 'information_security_policy', ownerId: 'm2' })],
+      },
+      app,
+    );
+    expect(ownershipOf(records)).toEqual([
+      expect.objectContaining({ member: expect.objectContaining({ id: 'm1' }), nonconformities: ['NC-001'] }),
+      expect.objectContaining({
+        member: expect.objectContaining({ id: 'm2' }),
+        incidents: ['INC-001'],
+        documents: ['Policy'],
+      }),
+    ]);
+  });
+});
+
+describe('the policy in force', () => {
+  const policy = (overrides: Partial<IsmsDocument>) =>
+    document('Information security policy', { kind: 'information_security_policy', ...overrides });
+
+  it('is the policy with a confirmed version, with that version and the day it was confirmed', () => {
+    const records = shapeRecords(
+      { documents: [policy({ version: 3, versionInForce: 2, lastConfirmedAt: '2026-10-05T09:30:00.000Z' })] },
+      app,
+    );
+    expect(policyInForce(records)).toEqual({
+      title: 'Information security policy',
+      version: 2,
+      confirmedOn: '2026-10-05',
+    });
+  });
+
+  it('is missing while the policy is only a draft, or withdrawn', () => {
+    expect(policyInForce(shapeRecords({ documents: [policy({})] }, app))).toBeUndefined();
+    expect(
+      policyInForce(
+        shapeRecords({ documents: [policy({ versionInForce: 1, lastConfirmedAt: '2026-01-01T00:00:00Z', withdrawnAt: '2026-06-01' })] }, app),
+      ),
+    ).toBeUndefined();
   });
 });

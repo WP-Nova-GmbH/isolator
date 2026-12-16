@@ -1,5 +1,7 @@
 import { riskBand, type RiskBand } from '@/components/risk-score';
+import { roleDescriptions, roleLabels, type Role } from '@/lib/members';
 import { treatmentLabels, type RiskTreatment } from '@/lib/risks';
+import { de } from './terms';
 import type { ChoiceOption, Wording } from './types';
 
 // Choices and wording several kinds share.
@@ -43,3 +45,17 @@ export function riskBandRanges(): { band: RiskBand; from: number; to: number }[]
   }
   return ranges;
 }
+
+/** What each Role may do in Isolator: in English as the interface says it, in German in our words. */
+export const ROLE_RIGHTS: Record<Role, Wording> = {
+  administrator: {
+    en: roleDescriptions.administrator,
+    de: `Kann alles, was die Rolle „${roleLabels.editor}“ kann, und verwaltet ${de.members} und Einstellungen.`,
+  },
+  editor: { en: roleDescriptions.editor, de: 'Legt Aufzeichnungen an, ändert sie und gibt Bestätigungen.' },
+  reviewer: {
+    en: roleDescriptions.reviewer,
+    de: 'Liest alles und gibt Bestätigungen, ändert aber keine Aufzeichnungen.',
+  },
+  auditor: { en: roleDescriptions.auditor, de: 'Liest alles, ändert nichts und ist für nichts verantwortlich.' },
+};

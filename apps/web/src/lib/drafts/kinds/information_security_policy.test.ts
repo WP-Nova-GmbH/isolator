@@ -1,7 +1,7 @@
 import { countGaps } from '@isolator/document-kinds';
 import { describe, expect, it } from 'vitest';
 import type { Answers, DraftDocument } from '../types';
-import { draft, records } from './fixture';
+import { doc, draft, records } from './fixture';
 import { informationSecurityPolicy } from './information_security_policy';
 
 const answers: Answers = {
@@ -13,7 +13,7 @@ const answers: Answers = {
 
 const documents: DraftDocument[] = [
   ...records.documents,
-  { title: 'Security objectives 2027', kind: 'objectives', inForce: false },
+  doc('Security objectives 2027', 'objectives', false),
 ];
 
 describe('the information security policy draft', () => {
