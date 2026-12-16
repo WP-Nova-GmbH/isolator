@@ -57,7 +57,7 @@ export function answersInstructions(context: DraftingContext, language: keyof ty
     '- Take only what the Member said or accepted in the conversation, or a prefilled answer the conversation left as it was.',
     '- An assistant\'s suggestion counts only if the Member accepted it.',
     '- Never guess, and never fill in common practice. Give null for a question the conversation didn\'t settle.',
-    '- For a Member, give their id from the records. Write dates as YYYY-MM-DD.',
+    '- Where a question or column asks for a Member, give their id from the records. Everywhere else, name people as the Member did, never by id. Write dates as YYYY-MM-DD.',
     `- Write text in ${LANGUAGE_NAMES[language]}, so it can stand in the Document as it is: short and factual, without addressing anyone.`,
     '- For a list or a table, give one entry per item the Member named.',
     '',

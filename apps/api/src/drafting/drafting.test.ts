@@ -353,6 +353,8 @@ describe('the answers of a finished chat', () => {
     expect(system).toContain('A Member of Acme GmbH talked with an assistant about the Document "Scope"');
     expect(system).toContain('Never guess');
     expect(system).toContain('Write text in German');
+    // A real run gave the participants of a management review, a list of names, as Member ids.
+    expect(system).toContain('Everywhere else, name people as the Member did, never by id.');
   });
 
   it('can be asked for before the briefing arrived', async () => {
