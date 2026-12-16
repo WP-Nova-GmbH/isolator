@@ -207,7 +207,7 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
         language,
       });
       // Whatever the chat didn't settle stays as the records prefilled it, as in the questionnaire.
-      const answers = { ...prefilled, ...answersFromChat(template.questions, given, records) };
+      const answers = { ...prefilled, ...answersFromChat(template.questions, given, records, prefilled) };
       setDraft(writeDraft(template, language, { records, answers, today }));
     } catch (failure) {
       setError(messageOf(failure));

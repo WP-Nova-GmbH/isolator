@@ -30,6 +30,11 @@ const FALLBACK: Pick<BetaMessageStreamParams, 'betas' | 'fallbacks'> = {
 const REFUSED = 'Claude couldn’t answer that. Put it another way, or use Draft from records.';
 const NO_ANSWERS = 'Claude couldn’t give the answers this time. Try Finish again, or use Draft from records.';
 
+/** Only the kind of a failure: its message can quote what Claude wrote, which is never logged. */
+function nameOf(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
 function messagesFor(messages: readonly ChatMessage[]) {
   // Earlier replies go back as text only. Claude's API allows leaving out every thinking block,
   // and the history stays append-only, so each turn reuses the cached start of the request.
@@ -102,11 +107,16 @@ export class DraftingService {
         ...FALLBACK,
         model: claude.model,
         max_tokens: 16000,
-        output_config: { effort: 'medium', format: betaZodOutputFormat(answersSchema(input.questions)) },
+        output_config: { effort: 'medium', format: betaZodOutputFormat(answersSchema(input.questions, input.answers)) },
         system: answersInstructions({ kind, ...input }, input.language),
         messages: [{ role: 'user', content: transcript(input.messages) }],
       });
     } catch (error) {
+      // Answers cut off or refused partway aren't the JSON asked for, so the SDK can't parse them.
+      if (!(error instanceof Anthropic.APIError)) {
+        this.logger.warn(`Claude's answers couldn't be read: ${nameOf(error)}`);
+        throw new BadGatewayException(NO_ANSWERS);
+      }
       throw new BadGatewayException(this.explain(error));
     }
     if (message.stop_reason === 'refusal' || !message.parsed_output) {
@@ -129,7 +139,7 @@ export class DraftingService {
   /** A plain sentence for the Member. The log gets the status, never what was sent. */
   private explain(error: unknown): string {
     if (!(error instanceof Anthropic.APIError)) {
-      this.logger.error(`Asking Claude failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(`Asking Claude failed: ${nameOf(error)}`);
       return 'Something went wrong while asking Claude. Try again, or use Draft from records.';
     }
     this.logger.warn(

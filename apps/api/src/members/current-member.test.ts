@@ -6,6 +6,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { AssetsController } from '../assets/assets.controller';
 import { openClerkAccounts, type Auth, type AuthSession, type Person } from '../auth/auth';
 import { createDb } from '../db/client';
+import { DraftingController } from '../drafting/drafting.controller';
 import { members, organizations, sessions, users } from '../db/schema';
 import { SuppliersController } from '../suppliers/suppliers.controller';
 import { testDatabaseUrl } from '../test/database';
@@ -52,13 +53,16 @@ interface TestRequest {
 /** A controller method, or a stand-in for one, with its decorators. */
 type Handler = (...args: never[]) => unknown;
 
-/** A request to a route. `handler` stands in for the controller method, with its decorators. */
-function requestWith(authorization?: string, method = 'GET', handler: Handler = () => {}) {
+/**
+ * A request to a route. `handler` stands in for the controller method and `controller` for its
+ * class, each with its decorators.
+ */
+function requestWith(authorization?: string, method = 'GET', handler: Handler = () => {}, controller: unknown = class {}) {
   const request: TestRequest = { method, headers: { authorization } };
   const context = {
     switchToHttp: () => ({ getRequest: () => request }),
     getHandler: () => handler,
-    getClass: () => class {},
+    getClass: () => controller,
   } as unknown as ExecutionContext;
   return { request, context };
 }
@@ -103,8 +107,8 @@ async function memberWith(role: Role) {
   const authorization = signIn();
   const user = await signedInUser(authorization);
   await join(user.id, 'Test', role);
-  return (method: string, handler?: Handler) =>
-    memberGuard.canActivate(requestWith(authorization, method, handler).context);
+  return (method: string, handler?: Handler, controller?: unknown) =>
+    memberGuard.canActivate(requestWith(authorization, method, handler, controller).context);
 }
 
 describe('MemberGuard', () => {
@@ -232,6 +236,16 @@ describe('roles', () => {
       }
       await expect((await memberWith('auditor'))('GET', exportFile)).resolves.toBe(true);
     }
+  });
+
+  it('let Administrators and Editors draft with Claude, and every Member see whether they can', async () => {
+    const { chat, answers, status } = DraftingController.prototype;
+    for (const route of [chat, answers]) {
+      await expect((await memberWith('editor'))('POST', route, DraftingController)).resolves.toBe(true);
+      await expect((await memberWith('reviewer'))('POST', route, DraftingController)).rejects.toThrow('Reviewer');
+      await expect((await memberWith('auditor'))('POST', route, DraftingController)).rejects.toThrow('Auditor');
+    }
+    await expect((await memberWith('auditor'))('GET', status, DraftingController)).resolves.toBe(true);
   });
 
   it('put the role on the Member', async () => {

@@ -7,6 +7,14 @@ import { z } from 'zod';
 
 const MEMBER = 'The id of a Member from the records.';
 const DATE = 'A date, written YYYY-MM-DD.';
+const SUGGESTED = 'The suggested row this one started from, as prefilled. Empty for a row the Member added.';
+
+/** The ids of the suggested rows a table was prefilled with, which its template words itself. */
+function suggestionsIn(prefilled: unknown): string[] {
+  if (!Array.isArray(prefilled)) return [];
+  const ids = prefilled.map((row: { suggested?: unknown } | null) => row?.suggested);
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))];
+}
 
 function cell(column: ColumnShape): z.ZodType {
   const unknown = 'Empty when unknown.';
@@ -22,7 +30,7 @@ function cell(column: ColumnShape): z.ZodType {
   }
 }
 
-function answer(question: QuestionShape): z.ZodType {
+function answer(question: QuestionShape, prefilled: unknown): z.ZodType {
   switch (question.type) {
     case 'text':
     case 'longText':
@@ -37,20 +45,25 @@ function answer(question: QuestionShape): z.ZodType {
       return z.enum(question.options.map((option) => option.value) as [string, ...string[]]);
     case 'yesNo':
       return z.boolean();
-    case 'table':
-      return z
-        .array(z.object(Object.fromEntries(question.columns.map((column) => [column.id, cell(column)]))))
-        .describe('One row per item.');
+    case 'table': {
+      const cells = Object.fromEntries(question.columns.map((column) => [column.id, cell(column)]));
+      const suggested = suggestionsIn(prefilled);
+      const row = suggested.length ? { ...cells, suggested: z.enum([...suggested, '']).describe(SUGGESTED) } : cells;
+      return z.array(z.object(row)).describe('One row per item.');
+    }
   }
 }
 
-/** Every question gets an answer, null while the conversation hasn't settled it. */
-export function answersSchema(questions: readonly QuestionShape[]) {
+/**
+ * Every question gets an answer, null while the conversation hasn't settled it. A table prefilled
+ * with suggested rows also says which suggestion each row is, as the questionnaire keeps it.
+ */
+export function answersSchema(questions: readonly QuestionShape[], prefilled: Record<string, unknown> = {}) {
   return z.object(
     Object.fromEntries(
       questions.map((question) => [
         question.id,
-        answer(question)
+        answer(question, prefilled[question.id])
           .nullable()
           .describe([question.label, question.hint].filter(Boolean).join(' ')),
       ]),

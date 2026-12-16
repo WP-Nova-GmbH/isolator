@@ -1,4 +1,4 @@
-import type { Column, DraftRecords, Question, Answer, Row } from './types';
+import type { Answers, Column, DraftRecords, Question, Answer, Row } from './types';
 
 // The answers Claude gives when a chat is finished, checked against the questions and the
 // records before a template sees them. The API's schema already holds their shape; only the
@@ -25,7 +25,16 @@ function cell(column: Column, value: unknown, records: DraftRecords): string {
   }
 }
 
-function answer(question: Question, value: unknown, records: DraftRecords): Answer | undefined {
+/** The suggestions a table was prefilled with, by their `suggested` id. */
+function suggestionsIn(prefilled: Answer | undefined): Set<string> {
+  return new Set(
+    Array.isArray(prefilled)
+      ? prefilled.flatMap((row: Row | string) => (typeof row === 'object' && row.suggested ? [row.suggested] : []))
+      : [],
+  );
+}
+
+function answer(question: Question, value: unknown, records: DraftRecords, prefilled: Answer | undefined): Answer | undefined {
   switch (question.type) {
     case 'text':
     case 'longText': {
@@ -49,30 +58,41 @@ function answer(question: Question, value: unknown, records: DraftRecords): Answ
       return entries.length ? entries : undefined;
     }
     case 'table': {
+      // A row keeps the suggestion it started from, so its cells left as suggested draft in the
+      // Document's language as they would from the questionnaire. Any other `suggested` is dropped.
+      const suggestions = suggestionsIn(prefilled);
       const tableRows: Row[] = Array.isArray(value)
         ? value
             .filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null)
-            .map((row) =>
-              Object.fromEntries(question.columns.map((column) => [column.id, cell(column, row[column.id], records)])),
-            )
-            .filter((row) => Object.values(row).some(Boolean))
+            .flatMap((row) => {
+              const cells = Object.fromEntries(
+                question.columns.map((column) => [column.id, cell(column, row[column.id], records)]),
+              );
+              if (!Object.values(cells).some(Boolean)) return [];
+              const { suggested } = row;
+              return [typeof suggested === 'string' && suggestions.has(suggested) ? { suggested, ...cells } : cells];
+            })
         : [];
       return tableRows.length ? tableRows : undefined;
     }
   }
 }
 
-/** The answers Claude gave that fit their questions and the records, by question id. */
+/**
+ * The answers Claude gave that fit their questions and the records, by question id. A table row
+ * keeps its `suggested` id only when it names one of the rows the table was prefilled with.
+ */
 export function answersFromChat(
   questions: readonly Question[],
   value: unknown,
   records: DraftRecords,
+  prefilled: Answers = {},
 ): Record<string, Answer> {
   if (typeof value !== 'object' || value === null) return {};
   const given = value as Record<string, unknown>;
   return Object.fromEntries(
     questions.flatMap((question) => {
-      const checked = answer(question, given[question.id], records);
+      const checked = answer(question, given[question.id], records, prefilled[question.id]);
       return checked === undefined ? [] : [[question.id, checked]];
     }),
   );

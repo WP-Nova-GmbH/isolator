@@ -32,18 +32,22 @@ function documentLine(kind: DocumentKindEntry): string {
     : `"${kind.label}"`;
 }
 
-/** The questions with what is already known, and the records, for both kinds of request. */
+/**
+ * The questions with what is already known, and the records, for both kinds of request.
+ * Evidence is never sent to Claude, though the management review and the performance report read it.
+ */
 function material({ questions, answers, records }: DraftingContext): string {
   const withAnswers = questions.map((question) => ({
     ...question,
     prefilled: answers[question.id] ?? null,
   }));
+  const sent = Object.fromEntries(Object.entries(records).filter(([key]) => key !== 'evidence'));
   return [
     'The questions, each with the answer Isolator prefilled from the records (null when unknown):',
     JSON.stringify(withAnswers),
     '',
     'The records Isolator has for this Document, as of today:',
-    JSON.stringify(records),
+    JSON.stringify(sent),
   ].join('\n');
 }
 
@@ -60,6 +64,7 @@ export function answersInstructions(context: DraftingContext, language: keyof ty
     '- Where a question or column asks for a Member, give their id from the records. Everywhere else, name people as the Member did, never by id. Write dates as YYYY-MM-DD.',
     `- Write text in ${LANGUAGE_NAMES[language]}, so it can stand in the Document as it is: short and factual, without addressing anyone.`,
     '- For a list or a table, give one entry per item the Member named.',
+    '- A table prefilled with suggested rows: give each row you keep its `suggested` value, and leave the cells the conversation didn\'t change exactly as prefilled, even in English. Isolator words them in the Document\'s language.',
     '',
     material(context),
   ].join('\n');

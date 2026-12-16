@@ -1,4 +1,4 @@
-import { APIConnectionError, APIError } from '@anthropic-ai/sdk';
+import { AnthropicError, APIConnectionError, APIError } from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { QuestionShape } from '@isolator/document-kinds';
 import { Logger, type HttpException } from '@nestjs/common';
@@ -107,6 +107,9 @@ const scopeChat = {
   messages: [] as { role: string; text: string }[],
 };
 
+const questionsOf = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({ id: `q${index}`, type: 'text', label: `Question ${index}` }));
+
 const turns = (count: number, member = 'We sell bikes online.') =>
   Array.from({ length: count }, (_, index) => [
     { role: 'assistant', text: `Question ${index + 1}?` },
@@ -148,11 +151,13 @@ describe('a chat about a draft', () => {
       'Keep each message under 4,000 characters.',
     );
     expect(refusedWith(service, 'scope', { ...scopeChat, questions: [{ id: 'a', type: 'rating', label: 'A' }] }).getStatus()).toBe(400);
+    expect(refusedWith(service, 'scope', { ...scopeChat, questions: questionsOf(21) }).getStatus()).toBe(400);
   });
 
   it('takes up to the limits', () => {
     const service = new DraftingService(fakeClaude().claude);
     expect(() => service.chatRequest('scope', { ...scopeChat, messages: turns(MAX_MEMBER_MESSAGES, 'x'.repeat(MAX_MESSAGE_LENGTH)) })).not.toThrow();
+    expect(() => service.chatRequest('scope', { ...scopeChat, questions: questionsOf(20) })).not.toThrow();
   });
 
   it('asks Claude with the instructions, the kind, its questions and the records, and the conversation as text', async () => {
@@ -186,6 +191,16 @@ describe('a chat about a draft', () => {
     expect(system).not.toContain('wording');
   });
 
+  it('never sends Evidence, though a template reads it', () => {
+    const service = new DraftingService(fakeClaude().claude);
+    const evidence = [{ controlRef: '5.15', title: 'Quarterly access review', expiresOn: '2026-01-01' }];
+    const records = { ...scopeChat.records, evidence };
+    const { system } = service.chatRequest('management_review', { ...scopeChat, records }).params;
+    expect(system).toContain('"sites":["Berlin office"]');
+    expect(system).not.toContain('Quarterly access review');
+    expect(system).not.toContain('"evidence"');
+  });
+
   it('starts with the briefing, and keeps the instructions the same every turn so the cache holds', () => {
     const service = new DraftingService(fakeClaude().claude);
     const first = service.chatRequest('scope', scopeChat).params;
@@ -195,7 +210,11 @@ describe('a chat about a draft', () => {
   });
 
   it('streams the reply piece by piece, then done', async () => {
-    const { claude } = fakeClaude({ events: [{ type: 'message_start' }, text('The scope '), text('says what the ISMS covers.')] });
+    const thinking = { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'The Member sells bikes.' } };
+    const signature = { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } };
+    const { claude } = fakeClaude({
+      events: [{ type: 'message_start' }, thinking, signature, text('The scope '), text('says what the ISMS covers.')],
+    });
     const service = new DraftingService(claude);
     expect(await collect(service.reply(service.chatRequest('scope', scopeChat), new AbortController().signal))).toEqual([
       { type: 'text', text: 'The scope ' },
@@ -221,16 +240,24 @@ describe('a chat about a draft', () => {
       message: 'Claude is busy for this install right now. Try again in a minute.',
     });
     expect((await reply(fakeClaude({ error: failed(401) }))).at(-1)).toMatchObject({ message: expect.stringContaining('ANTHROPIC_API_KEY') });
+    expect((await reply(fakeClaude({ error: failed(403) }))).at(-1)).toMatchObject({ message: expect.stringContaining('ANTHROPIC_API_KEY') });
     expect((await reply(fakeClaude({ error: failed(404) }))).at(-1)).toMatchObject({ message: expect.stringContaining('ANTHROPIC_MODEL') });
     expect((await reply(fakeClaude({ error: failed(529) }))).at(-1)).toMatchObject({ message: 'Claude is overloaded right now. Try again in a minute.' });
     expect((await reply(fakeClaude({ error: new APIConnectionError({ message: 'down' }) }))).at(-1)).toMatchObject({
       message: 'Claude can’t be reached from this install right now. Try again later.',
     });
 
-    const logged = warn.mock.calls.map(([line]) => String(line)).join('\n');
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    expect((await reply(fakeClaude({ error: new SyntaxError('Unexpected token, "Acme sells bikes" is not valid JSON') }))).at(-1)).toMatchObject({
+      message: 'Something went wrong while asking Claude. Try again, or use Draft from records.',
+    });
+
+    const logged = [...warn.mock.calls, ...error.mock.calls].map(([line]) => String(line)).join('\n');
     expect(logged).toContain('429 (request req_1)');
+    expect(logged).toContain('Asking Claude failed: SyntaxError');
     expect(logged).not.toMatch(/Acme|Berlin|Anna/);
     warn.mockRestore();
+    error.mockRestore();
   });
 
   it('stops quietly when the Member closes the chat', async () => {
@@ -259,6 +286,23 @@ describe('a chat about a draft', () => {
     expect(res.statusCode).toBe(200);
     expect(headers).toMatchObject({ 'content-type': 'application/x-ndjson; charset=utf-8', 'x-accel-buffering': 'no' });
     expect(written).toEqual(['{"type":"text","text":"Hello"}\n', '{"type":"done"}\n', '<end>']);
+  });
+
+  it('stops asking Claude when the Member’s connection closes', async () => {
+    const { claude, asked } = fakeClaude({ events: [text('Hello')] });
+    const controller = new DraftingController(new DraftingService(claude));
+    let close = () => {};
+    const res = {
+      statusCode: 201,
+      setHeader: () => undefined,
+      write: () => undefined,
+      end: () => undefined,
+      on: (_event: 'close', listener: () => void) => (close = listener),
+    };
+    await controller.chat('scope', scopeChat, res);
+    expect(asked[0].signal?.aborted).toBe(false);
+    close();
+    expect(asked[0].signal?.aborted).toBe(true);
   });
 });
 
@@ -318,6 +362,22 @@ describe('the shape of the answers', () => {
     expect(text).toContain('"enum":["yearly","quarterly"]');
     expect(text).toContain('"enum":["external",""]');
     expect(text).toContain('"required":["what","owner","why"]');
+    expect(text).not.toContain('suggested');
+  });
+
+  it('let a row name the suggestion it started from, when its table was prefilled with some', () => {
+    const prefilled = {
+      exclusions: [
+        { suggested: 'warehouse', what: 'Warehouse', owner: '', why: '' },
+        { suggested: 'office', what: '', owner: '', why: '' },
+      ],
+    };
+    const withSuggestions = answersSchema(questions, prefilled);
+    const row = (suggested: string) => ({ ...settled, exclusions: [{ what: 'Warehouse', owner: '', why: '', suggested }] });
+    expect(withSuggestions.safeParse(row('warehouse')).success).toBe(true);
+    expect(withSuggestions.safeParse(row('')).success).toBe(true);
+    expect(withSuggestions.safeParse(row('made-up')).success).toBe(false);
+    expect(JSON.stringify(betaZodOutputFormat(withSuggestions).schema)).toContain('"enum":["warehouse","office",""]');
   });
 });
 
@@ -357,6 +417,15 @@ describe('the answers of a finished chat', () => {
     expect(system).toContain('Everywhere else, name people as the Member did, never by id.');
   });
 
+  it('let Claude keep the suggested rows a table was prefilled with, worded as they were', async () => {
+    const { claude, asked } = fakeClaude({ parsed: {} });
+    const answers = { exclusions: [{ suggested: 'warehouse', what: 'Warehouse', why: '' }] };
+    await new DraftingService(claude).answers('scope', { ...finished, answers });
+    const params = asked[0].params as { output_config: { format: { schema: unknown } }; system: string };
+    expect(JSON.stringify(params.output_config.format.schema)).toContain('"enum":["warehouse",""]');
+    expect(params.system).toContain('leave the cells the conversation didn\'t change exactly as prefilled');
+  });
+
   it('can be asked for before the briefing arrived', async () => {
     const { claude, asked } = fakeClaude({ parsed: {} });
     await new DraftingService(claude).answers('scope', { ...finished, messages: [] });
@@ -384,6 +453,12 @@ describe('the answers of a finished chat', () => {
     expect(await status(new DraftingService(fakeClaude({ error: busy }).claude).answers('scope', finished))).toBe(
       '502 Claude is busy for this install right now. Try again in a minute.',
     );
+    // What the SDK throws when the answers aren't the JSON asked for: its message quotes them.
+    const unreadable = new AnthropicError('Failed to parse structured output: SyntaxError: Unexpected token \'W\', "Wir verkau"... is not valid JSON');
+    expect(await status(new DraftingService(fakeClaude({ error: unreadable }).claude).answers('scope', finished))).toBe(noAnswers);
+    const logged = warn.mock.calls.map(([line]) => String(line)).join('\n');
+    expect(logged).toContain('couldn\'t be read');
+    expect(logged).not.toContain('Wir verkau');
     warn.mockRestore();
   });
 });

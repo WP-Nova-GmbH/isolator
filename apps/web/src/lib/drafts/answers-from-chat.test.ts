@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { prefilledAnswers } from './answers';
 import { answersFromChat } from './answers-from-chat';
 import { writeDraft } from './index';
 import { auditProgramme } from './kinds/audit_programme';
+import { communicationPlan } from './kinds/communication_plan';
 import { records, today } from './kinds/fixture';
+import { monitoringPlan } from './kinds/monitoring_plan';
+import { resourcePlan } from './kinds/resource_plan';
 import { scope } from './kinds/scope';
-import type { Answers, Question } from './types';
+import type { Answers, DraftTemplate, Question, Row } from './types';
 
 const option = (value: string) => ({ value, label: value, wording: { en: value, de: value } });
 
@@ -88,8 +92,52 @@ describe('answers from a chat', () => {
     expect(check({ planned: [{ date: '', area: '', auditor: '', kind: '' }] })).toEqual({});
   });
 
+  it('drops malformed dates, though they would parse', () => {
+    expect(check({ since: '2026-2-3' })).toEqual({});
+    expect(check({ since: '2026-02-28T10:00' })).toEqual({});
+    expect(check({ planned: [{ date: '2026-02-28T10:00', area: 'Backups' }] })).toEqual({
+      planned: [{ date: '', area: 'Backups', auditor: '', kind: '' }],
+    });
+  });
+
+  it('keeps the suggestion a table row started from, and only one the table was prefilled with', () => {
+    const prefilled = { planned: [{ suggested: 'backups', date: '', area: 'Backups', auditor: '', kind: '' }] };
+    const rows = [
+      { suggested: 'backups', area: 'Backups' },
+      { suggested: 'made-up', area: 'Access' },
+      { suggested: 'backups', area: '' },
+      { area: 'Suppliers' },
+    ];
+    expect(answersFromChat(questions, { planned: rows }, records, prefilled)).toEqual({
+      planned: [
+        { suggested: 'backups', date: '', area: 'Backups', auditor: '', kind: '' },
+        { date: '', area: 'Access', auditor: '', kind: '' },
+        { date: '', area: 'Suppliers', auditor: '', kind: '' },
+      ],
+    });
+    expect(check({ planned: rows.slice(0, 1) })).toEqual({ planned: [{ date: '', area: 'Backups', auditor: '', kind: '' }] });
+  });
+
   it('gives the same draft as the questionnaire for the same answers', () => {
-    const cases: [typeof scope, Answers][] = [
+    // The suggested rows a plan was prefilled with, kept with some cells filled, and one the Member added.
+    const plan = (template: DraftTemplate, table: string, filled: Row, added: Row): [DraftTemplate, Answers] => {
+      const suggested = prefilledAnswers(template.questions, { records, today })[table] as Row[];
+      return [template, { [table]: [...suggested.map((row) => ({ ...row, ...filled })), added] }];
+    };
+    const cases: [DraftTemplate, Answers][] = [
+      plan(
+        monitoringPlan,
+        'measures',
+        { who: 'm2', when: 'Monthly', analysedBy: 'The management', analysedWhen: 'At the management review' },
+        { measure: 'Phishing reports', who: 'm1', when: 'Monthly', analysedBy: '', analysedWhen: '' },
+      ),
+      plan(
+        communicationPlan,
+        'plan',
+        { when: 'Yearly', withWhom: 'All staff', how: 'In the all-hands' },
+        { what: 'Incidents', when: 'Right away', withWhom: 'Customers', how: 'By email', who: 'Support' },
+      ),
+      plan(resourcePlan, 'time', { person: 'm1', time: 'One day a week' }, { role: 'Auditor', person: 'm3', time: 'Ten days a year' }),
       [
         scope,
         {
@@ -120,7 +168,9 @@ describe('answers from a chat', () => {
         JSON.stringify({ ...Object.fromEntries(template.questions.map((question) => [question.id, null])), ...answers }),
       );
       for (const language of ['en', 'de'] as const) {
-        expect(writeDraft(template, language, { records, today, answers: answersFromChat(template.questions, fromClaude, records) })).toEqual(
+        const prefilled = prefilledAnswers(template.questions, { records, today });
+        const fromChat = answersFromChat(template.questions, fromClaude, records, prefilled);
+        expect(writeDraft(template, language, { records, today, answers: fromChat })).toEqual(
           writeDraft(template, language, { records, today, answers }),
         );
       }
