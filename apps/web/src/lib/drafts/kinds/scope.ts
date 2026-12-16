@@ -1,6 +1,6 @@
 import { assetTypeLabels } from '@/lib/assets';
 import { lines, rows, yesNo } from '../answers';
-import { blocks, bullets, bulletsOrGap, compose, date, heading } from '../format';
+import { blocks, bullets, bulletsOrGap, compose, date, heading, yesNoAndDetails } from '../format';
 import { gap } from '../gaps';
 import { assetCountsOf, sitesOf } from '../records';
 import { assetTypesDe, de } from '../terms';
@@ -34,6 +34,7 @@ const wording = {
     noExclusions: 'Nothing within the legal entities and sites above is left out of the ISMS.',
     exclusionsMissing: 'whether anything is left out of the ISMS, and why',
     whatIsExcluded: 'what is left out of the ISMS, and why',
+    exclusionsContradicted: 'whether these exclusions apply, as the answer was that nothing is left out',
     exclusion: { label: 'Exclusion', missing: 'what is left out' },
     reason: { label: 'Reason', missing: 'why it is left out' },
   },
@@ -62,6 +63,7 @@ const wording = {
     noExclusions: `Nichts von dem, was oben unter „${de.legalEntities}“ und „${de.sites}“ steht, ist vom ${de.isms} ausgenommen.`,
     exclusionsMissing: `ob etwas vom ${de.isms} ausgenommen ist, und warum`,
     whatIsExcluded: `was vom ${de.isms} ausgenommen ist, und warum`,
+    exclusionsContradicted: 'ob diese Ausschlüsse gelten, da die Antwort war, dass nichts ausgenommen ist',
     exclusion: { label: de.exclusion, missing: 'was ausgenommen ist' },
     reason: { label: de.reason, missing: 'warum es ausgenommen ist' },
   },
@@ -84,17 +86,14 @@ function write(language: Language, { records, answers, today }: DraftInput): str
     : [gap(w.interfacesMissing)];
 
   // An empty table could mean "nothing" or "not answered yet", so the yes/no question decides.
-  const excluded = rows(answers, 'exclusions');
-  const leftOut = yesNo(answers, 'hasExclusions');
-  const exclusions =
-    leftOut === false
-      ? [w.noExclusions]
-      : excluded.length
-        ? blocks(excluded, [
-            { id: 'exclusion', ...w.exclusion },
-            { id: 'reason', ...w.reason },
-          ])
-        : [gap(leftOut ? w.whatIsExcluded : w.exclusionsMissing)];
+  const exclusions = yesNoAndDetails(
+    yesNo(answers, 'hasExclusions'),
+    blocks(rows(answers, 'exclusions'), [
+      { id: 'exclusion', ...w.exclusion },
+      { id: 'reason', ...w.reason },
+    ]),
+    { no: w.noExclusions, missing: w.exclusionsMissing, yesMissing: w.whatIsExcluded, contradicted: w.exclusionsContradicted },
+  );
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],

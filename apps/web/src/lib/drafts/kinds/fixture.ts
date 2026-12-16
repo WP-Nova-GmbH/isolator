@@ -38,9 +38,9 @@ export const records: DraftRecords = {
   ],
   // Personio's review is overdue.
   suppliers: [
-    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: 'm2', nextReviewOn: '2027-09-15' },
-    { ref: 'S-03', name: 'Lexware', provides: 'Accounting software', criticality: 'low', handlesPersonalData: false, ownerId: null, nextReviewOn: '2027-03-01' },
-    { ref: 'S-02', name: 'Personio', provides: 'HR software', criticality: 'medium', handlesPersonalData: true, ownerId: 'm1', nextReviewOn: '2026-12-01' },
+    { name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: 'm2', nextReviewOn: '2027-09-15' },
+    { name: 'Lexware', provides: 'Accounting software', criticality: 'low', handlesPersonalData: false, ownerId: null, nextReviewOn: '2027-03-01' },
+    { name: 'Personio', provides: 'HR software', criticality: 'medium', handlesPersonalData: true, ownerId: 'm1', nextReviewOn: '2026-12-01' },
   ],
   soa: [
     { ref: 'A.5.2', applicable: false, status: 'not_started', ownerId: null },
@@ -69,8 +69,8 @@ export const records: DraftRecords = {
   ],
   nextRiskAssessment: '2027-03-01',
   riskAssessments: [
-    { title: 'Risk assessment 2025', date: '2025-03-01', completed: true, risks: 2, aboveThreshold: 1 },
-    { title: 'Risk assessment 2026', date: '2026-03-01', completed: true, risks: 3, aboveThreshold: 2 },
+    { title: 'Risk assessment 2025', date: '2025-03-01', completed: true, aboveThreshold: 1 },
+    { title: 'Risk assessment 2026', date: '2026-03-01', completed: true, aboveThreshold: 2 },
   ],
   tasks: [
     { title: 'Put up a visitor log', ownerId: 'm1', dueOn: '2026-01-31', state: 'done', doneOn: '2026-01-10', belongsTo: { kind: 'nonconformity', ref: 'NC-002' } },

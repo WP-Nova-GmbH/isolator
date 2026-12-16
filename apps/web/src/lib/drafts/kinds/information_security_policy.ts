@@ -18,12 +18,12 @@ const wording = {
     everyone: (organization: string) =>
       `Everyone who works for ${organization} follows this policy and the rules that build on it.`,
     organizationMissing: 'the organization’s name',
-    scopeMissing: 'the title of the scope document',
+    scopeMissing: 'the title of the scope Document',
     commitments: 'Commitments',
     commitmentsText: (organization: string) => `The management of ${organization} commits to:`,
     commitmentList: (organization: string) => [
       `comply with the laws, regulations, contracts and other requirements on information security that apply to ${organization};`,
-      'keep improving the ISMS: find weaknesses and fix them, and learn from incidents and audits;',
+      'keep improving the ISMS: find weaknesses and fix them, and learn from every incident and audit;',
       'set information security objectives, measure them and review them regularly.',
     ],
     objectives: 'Objectives',

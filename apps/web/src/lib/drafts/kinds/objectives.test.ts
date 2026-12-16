@@ -45,7 +45,7 @@ describe('the objectives draft', () => {
     const content = draft(objectives, 'en', {});
     expect(content).toContain(
       [
-        '3. Candidates from your records',
+        '3. Candidates from the records',
         'Suggestion, keep or delete: as of 2026-12-16, these records may call for an objective.',
         '',
         'Risks above the acceptance threshold:',

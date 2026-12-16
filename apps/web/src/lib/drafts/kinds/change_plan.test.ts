@@ -24,7 +24,18 @@ describe('the ISMS change plan draft', () => {
     const content = draft(changePlan, 'en', { ...answers, hasChanges: false, changes: [] });
     expect(content).toContain('4. Changes planned now\nAs of 2026-12-16, no changes to the ISMS are planned.');
     expect(countGaps(content)).toBe(0);
-    expect(draft(changePlan, 'de', { ...answers, hasChanges: false })).toContain('Stand 16.12.2026 sind keine Änderungen am ISMS geplant.');
+    expect(draft(changePlan, 'de', { ...answers, hasChanges: false, changes: [] })).toContain(
+      'Stand 16.12.2026 sind keine Änderungen am ISMS geplant.',
+    );
+  });
+
+  it('keeps changes listed after a no, and asks only which changes after a yes', () => {
+    expect(draft(changePlan, 'en', { ...answers, hasChanges: false })).toContain(
+      '[[TODO: whether these changes are planned, as the answer was that none are]]\n- Change: Move the file server to the cloud',
+    );
+    expect(draft(changePlan, 'de', { ...answers, hasChanges: true, changes: [] })).toContain(
+      '[[TODO: die derzeit geplanten Änderungen]]',
+    );
   });
 
   it('marks the planned changes when the question wasn’t answered', () => {

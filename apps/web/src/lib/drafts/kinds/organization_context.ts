@@ -46,7 +46,7 @@ const wording = {
       `Dieses Dokument beschreibt ${organization} und die internen und externen Themen, die beeinflussen, was das ${de.ismsLong} (${de.isms}) erreichen muss.`,
     organizationMissing: `Name der ${de.organization}`,
     organization: `Die ${de.organization}`,
-    businessMissing: `was die ${de.organization} tut: Produkte oder Dienstleistungen, Kunden und Märkte`,
+    businessMissing: `was die ${de.organization} tut: Produkte oder Dienstleistungen, ${de.customers} und Märkte`,
     recordsText: (on: string) => `Aus den Aufzeichnungen in Isolator, Stand ${on}:`,
     sites: (list: string) => `${de.sites}: ${list}`,
     assets: (total: number, list: string) => `${de.assets}: ${total} (${list})`,

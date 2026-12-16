@@ -183,6 +183,17 @@ describe('confirming a version', () => {
     expect(await documents.get(org.id, id)).toMatchObject({ state: 'Draft', content: 'Sites: [[TODO: sites]]' });
   });
 
+  it('happens once when two confirm the same draft at the same moment', async () => {
+    const org = await organization();
+    const { id } = await documents.create(org.owner, input(org.owner.id, { content: 'Sites: Berlin' }));
+    const read = await documents['versions'](org.id, id);
+    await documents.confirm(org.colleague, id);
+    vi.spyOn(documents as never as { versions: () => unknown }, 'versions').mockResolvedValueOnce(read);
+    await expect(documents.confirm(org.owner, id)).rejects.toThrow('changed while it was being confirmed');
+    const { history } = await documents.get(org.id, id);
+    expect(history.filter(({ action }) => action === 'document.confirmed')).toHaveLength(1);
+  });
+
   it('can’t be undone by a save that read the version while it was a draft', async () => {
     const org = await organization();
     const { id } = await documents.create(org.owner, input(org.owner.id, { content: 'Sites: Berlin' }));

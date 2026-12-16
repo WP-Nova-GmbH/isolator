@@ -2,7 +2,7 @@ import { lines, text } from '../answers';
 import { asOfTodayLines, countedLines, nonconformityLines, taskState } from '../figures';
 import { bullets, compose, date, heading } from '../format';
 import { gap } from '../gaps';
-import { defaultPeriod, inPeriod, periodFigures, type Period } from '../period';
+import { defaultPeriod, periodFigures, type Period } from '../period';
 import { documentOf, documentsByDate } from '../records';
 import { de } from '../terms';
 import type { DraftDocument, DraftInput, DraftTemplate, Language } from '../types';
@@ -88,7 +88,7 @@ const wording = {
     firstMissing: 'was aus den Entscheidungen der vorigen Bewertung geworden ist, oder dass dies die erste ist',
     changes: 'Änderungen und Rückmeldungen',
     contextLabel: `Änderungen im ${de.context}`,
-    contextMissing: `was sich innerhalb und außerhalb der ${de.organization} geändert hat, auch an Anforderungen von außen`,
+    contextMissing: `was sich innerhalb und außerhalb der ${de.organization} geändert hat, auch an ${de.requirements} von außen`,
     feedbackLabel: de.feedback,
     feedbackMissing: `die ${de.feedback}`,
     counted: 'Im bewerteten Zeitraum',
@@ -142,10 +142,13 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const previous = documentsByDate(records, 'management_review').find((document) => document.versionInForce !== null);
   const audit = documentsByDate(records, 'internal_audit_report')[0];
   const objectives = documentOf(records, 'objectives');
+  // Open now, or open at any time in the period: found before it ended, not closed before it began.
   const nonconformities = records.nonconformities.filter(
     (nonconformity) =>
       nonconformity.open ||
-      (period && (inPeriod(nonconformity.foundOn, period) || inPeriod(nonconformity.closedOn, period))),
+      (period &&
+        nonconformity.foundOn <= period.to &&
+        (nonconformity.closedOn === null || nonconformity.closedOn >= period.from)),
   );
   const treatment = records.tasks.filter(
     (task) => task.belongsTo?.kind === 'risk' && (task.state === 'open' || task.state === 'proposed'),

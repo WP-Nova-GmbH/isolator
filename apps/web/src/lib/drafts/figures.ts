@@ -38,7 +38,9 @@ const wording = {
     notApplicable: 'Controls not applicable',
     failing: 'Failing checks in scans',
     notRun: 'Checks in scans that couldn’t run',
-    awaited: 'Assets waiting for their first scan',
+    awaited: 'Scans waiting for their first run',
+    // An asset can have both kinds, so each scan says which it is.
+    scanOf: { server: (asset: string) => `server scan of ${asset}`, repository: (asset: string) => `repository scan of ${asset}` },
     scansOverdue: (days: number) => `Overdue scans, the last one ${days} or more days ago`,
     lastScan: (day: string) => `last scan on ${day}`,
     noScans: 'Scans: no server or repository is scanned in Isolator',
@@ -73,7 +75,8 @@ const wording = {
     notApplicable: `Nicht anwendbare ${de.controls}`,
     failing: 'Fehlgeschlagene Prüfungen in Scans',
     notRun: 'Prüfungen in Scans, die nicht laufen konnten',
-    awaited: `${de.assets}, die auf ihren ersten Scan warten`,
+    awaited: 'Scans, die auf ihren ersten Lauf warten',
+    scanOf: { server: (asset: string) => `Server-Scan von ${asset}`, repository: (asset: string) => `Repository-Scan von ${asset}` },
     scansOverdue: (days: number) => `Überfällige Scans, der letzte vor ${days} oder mehr Tagen`,
     lastScan: (day: string) => `letzter Scan am ${day}`,
     noScans: 'Scans: In Isolator wird kein Server und kein Repository gescannt',
@@ -164,7 +167,8 @@ export function asOfTodayLines(language: Language, records: DraftRecords, { asOf
  * run, a first scan still awaited, a last scan too old. None of these counts as passing.
  */
 function scanLines(w: Words, day: (iso: string) => string, asOfToday: PeriodFigures['asOfToday']): string[] {
-  const label = (scan: DraftScan, value: number) => `${scan.asset}: ${value}`;
+  const name = (scan: DraftScan) => w.scanOf[scan.source](scan.asset);
+  const label = (scan: DraftScan, value: number) => `${name(scan)}: ${value}`;
   return [
     count(
       w.failing,
@@ -180,12 +184,12 @@ function scanLines(w: Words, day: (iso: string) => string, asOfToday: PeriodFigu
           ),
         ]
       : []),
-    ...(asOfToday.scansAwaited.length ? [count(w.awaited, asOfToday.scansAwaited.map((scan) => scan.asset))] : []),
+    ...(asOfToday.scansAwaited.length ? [count(w.awaited, asOfToday.scansAwaited.map(name))] : []),
     ...(asOfToday.scansOverdue.length
       ? [
           count(
             w.scansOverdue(STALE_SCAN_DAYS),
-            asOfToday.scansOverdue.map((scan) => `${scan.asset}, ${w.lastScan(day(scan.lastScanOn!))}`),
+            asOfToday.scansOverdue.map((scan) => `${name(scan)}, ${w.lastScan(day(scan.lastScanOn!))}`),
           ),
         ]
       : []),

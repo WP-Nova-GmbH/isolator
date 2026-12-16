@@ -49,10 +49,11 @@ describe('the interested parties draft', () => {
     );
   });
 
-  it('keeps climate requirements named without the yes or no', () => {
-    const content = draft(interestedParties, 'en', { climateWhich: 'Our bank asks for a CO2 report.' });
-    expect(content).toContain(
-      '[[TODO: whether any party has climate-related requirements]]\nOur bank asks for a CO2 report.',
+  it('keeps climate requirements named without the yes, or after a no', () => {
+    const climateWhich = 'Our bank asks for a CO2 report.';
+    expect(draft(interestedParties, 'en', { climateWhich })).toContain(`Climate-related requirements\n${climateWhich}`);
+    expect(draft(interestedParties, 'de', { climate: false, climateWhich })).toContain(
+      `[[TODO: ob diese Anforderungen gelten, da die Antwort war, dass keine Partei welche zum Klimawandel hat]]\n${climateWhich}`,
     );
   });
 });

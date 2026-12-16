@@ -3,7 +3,7 @@ import { lines, memberName, rows } from '../answers';
 import { bullets, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
-import type { ChoiceOption, DraftInput, DraftRecords, DraftTemplate, Language, Wording } from '../types';
+import type { ChoiceOption, DraftInput, DraftRecords, DraftTemplate, Language, Row, Wording } from '../types';
 
 // The ISMS processes (4.4) as Isolator runs them: what each one is, who owns it, where its records
 // are kept, and how far it has got. The interface names stay English, as the interface is.
@@ -55,6 +55,7 @@ const wording = {
     processesText: (on: string) => `As of ${on}:`,
     owner: 'Owner',
     ownerMissing: 'who owns this process',
+    processMissing: 'which process',
     records: (page: string) => `Records: Isolator, ${page}`,
     status: 'Status',
     notStarted: 'not started yet',
@@ -75,6 +76,7 @@ const wording = {
     processesText: (on: string) => `Stand ${on}:`,
     owner: de.owner,
     ownerMissing: 'wer für diesen Prozess verantwortlich ist',
+    processMissing: 'welcher Prozess',
     records: (page: string) => `Aufzeichnungen: Isolator, Bereich „${page}“`,
     status: 'Stand',
     notStarted: 'noch nicht begonnen',
@@ -119,24 +121,29 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
   const owners = rows(answers, 'owners');
+  // Every owner a row names, once: a process may have more than one.
+  const namesOf = (of: readonly Row[]) => [...new Set(of.flatMap((row) => memberName(records, row.owner) ?? []))];
 
   const blocks = processes.flatMap((process) => {
     const name = process.name[language];
-    const owner = memberName(records, owners.find((row) => row.process === process.id)?.owner);
+    const owner = namesOf(owners.filter((row) => row.process === process.id)).join(', ');
     const state = status(process.id, records, language);
     return [
       `- ${name}`,
-      `  ${w.owner}: ${owner ?? gap(w.ownerMissing)}`,
+      `  ${w.owner}: ${owner || gap(w.ownerMissing)}`,
       `  ${w.records(process.page)}`,
       ...(state ? [`  ${w.status}: ${state}`] : []),
     ];
   });
+  // An owner given without a process is kept, with a gap for the process.
+  const unplaced = namesOf(owners.filter((row) => !processes.some((process) => process.id === row.process)));
+  const unplacedBlocks = unplaced.flatMap((name) => [`- ${gap(w.processMissing)}`, `  ${w.owner}: ${name}`]);
 
   const business = lines(answers, 'business');
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],
-    [heading(2, w.processes), w.processesText(date(language, today)), ...blocks],
+    [heading(2, w.processes), w.processesText(date(language, today)), ...blocks, ...unplacedBlocks],
     [heading(3, w.business), ...(business.length ? bullets(business) : [gap(w.businessMissing)])],
   ]);
 }
@@ -149,7 +156,7 @@ export const processOverview: DraftTemplate = {
       id: 'owners',
       type: 'table',
       label: 'Who owns each process?',
-      hint: 'One row per process. A process without an owner becomes a gap.',
+      hint: 'One row per process and owner. A process without an owner becomes a gap.',
       columns: [
         { id: 'process', type: 'choice', label: 'Process', options: processOptions },
         { id: 'owner', type: 'member', label: 'Owner' },

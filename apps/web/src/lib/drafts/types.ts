@@ -36,7 +36,6 @@ export interface DraftAsset {
 }
 
 export interface DraftSupplier {
-  ref: string;
   name: string;
   provides: string;
   criticality: SupplierCriticality | null;
@@ -120,7 +119,6 @@ export interface DraftRiskAssessment {
   /** The day it was completed, or the day it started while it is in progress. */
   date: string;
   completed: boolean;
-  risks: number;
   /** Risks above the acceptance threshold when it was completed, or today while in progress. */
   aboveThreshold: number;
 }

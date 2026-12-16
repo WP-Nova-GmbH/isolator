@@ -1,6 +1,6 @@
 import { roleLabels } from '@/lib/members';
 import { choice, lines, memberName, rows, text } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { REVIEW_INTERVALS } from '../options';
 import { documentOf, documentsByDate } from '../records';
@@ -35,7 +35,7 @@ const wording = {
     auditorLabel: 'Auditor',
     auditorMissing: 'who',
     plannedMissing: 'the planned audits, each with its date, area and auditor',
-    areas: 'Open Nonconformities, as areas to look at:',
+    areas: suggestion('en', 'these open Nonconformities as areas to look at:'),
     auditors: (asOf: string) => `Members in Isolator who could audit, as of ${asOf}:`,
     criteria: 'Audit criteria',
     criteriaMissing: 'the criteria the audits check against',
@@ -68,7 +68,7 @@ const wording = {
     auditorLabel: de.auditor,
     auditorMissing: 'wer',
     plannedMissing: `die geplanten ${de.audits}, jeweils mit Datum, Bereich und ${de.auditor}`,
-    areas: `Offene ${de.nonconformities}, als Bereiche für die ${de.audits}:`,
+    areas: suggestion('de', `Diese offenen ${de.nonconformities} als Bereiche für die ${de.audits}:`),
     auditors: (asOf: string) => `${de.members} in Isolator, die auditieren könnten, Stand ${asOf}:`,
     criteria: de.auditCriteria,
     criteriaMissing: `die Kriterien, nach denen die ${de.audits} prüfen`,

@@ -1,5 +1,5 @@
 import { rows, text, yesNo } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, compose, date, heading, yesNoAndDetails } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
 import type { ChoiceOption, Column, DraftInput, DraftTemplate, Language, Question } from '../types';
@@ -74,6 +74,7 @@ const wording = {
     noClimate: 'None of these parties has requirements related to climate change.',
     climateWhichMissing: 'which climate-related requirements, and whose',
     climateMissing: 'whether any party has climate-related requirements',
+    climateContradicted: 'whether these requirements apply, as the answer was that no party has climate-related ones',
   },
   de: {
     title: de.interestedParties,
@@ -97,7 +98,7 @@ const wording = {
     } satisfies Record<Group, string>,
     fields: {
       party: { label: de.interestedParty, missing: 'wer' },
-      requirements: { label: de.requirements, missing: 'welche Anforderungen' },
+      requirements: { label: de.requirements, missing: `welche ${de.requirements}` },
       addressed: { label: `Im ${de.isms} berücksichtigt`, missing: `ob das ${de.isms} sie berücksichtigt` },
     },
     suppliers: de.suppliers,
@@ -108,6 +109,7 @@ const wording = {
     noClimate: `Keine dieser Parteien hat ${de.requirements} zum ${de.climateChange}.`,
     climateWhichMissing: `welche ${de.requirements} zum ${de.climateChange}, und von wem`,
     climateMissing: `ob eine Partei ${de.requirements} zum ${de.climateChange} hat`,
+    climateContradicted: `ob diese ${de.requirements} gelten, da die Antwort war, dass keine Partei welche zum ${de.climateChange} hat`,
   },
 };
 
@@ -140,17 +142,15 @@ function write(language: Language, { records, answers, today }: DraftInput): str
     body: suppliers.length ? [w.suppliersText(date(language, today)), ...bullets(suppliers)] : [gap(w.suppliersMissing)],
   });
 
-  const climate = yesNo(answers, 'climate');
   const which = text(answers, 'climateWhich');
   sections.push({
     title: w.climate,
-    // Requirements named without the yes or no are kept: the gap asks only for the yes or no.
-    body:
-      climate === false
-        ? [w.noClimate]
-        : climate
-          ? [which ?? gap(w.climateWhichMissing)]
-          : [gap(w.climateMissing), ...(which ? [which] : [])],
+    body: yesNoAndDetails(yesNo(answers, 'climate'), which ? [which] : [], {
+      no: w.noClimate,
+      missing: w.climateMissing,
+      yesMissing: w.climateWhichMissing,
+      contradicted: w.climateContradicted,
+    }),
   });
 
   return compose([

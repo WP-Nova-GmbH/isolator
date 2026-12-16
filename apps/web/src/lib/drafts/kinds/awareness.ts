@@ -1,7 +1,7 @@
 import { lines, text } from '../answers';
 import { bullets, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
-import { policyInForce } from '../records';
+import { documentOf } from '../records';
 import { de } from '../terms';
 import type { DraftInput, DraftTemplate, Language } from '../types';
 
@@ -47,8 +47,9 @@ const wording = {
     learning: `So lernen alle, die für die ${de.organization} arbeiten, die ${de.policyShort} kennen:`,
     learningMissing: `wie die ${de.policyShort} bekannt gemacht wird`,
     sessions: de.awareness,
-    last: `Letzte ${de.training}`,
-    next: `Nächste ${de.training}`,
+    // Not `training`: that is the competence draft's word for courses.
+    last: `Letzte ${de.awareness}`,
+    next: `Nächste ${de.awareness}`,
     dateMissing: 'das Datum',
     attendance: 'Die Teilnahme wird so festgehalten',
     attendanceMissing: 'wie die Teilnahme festgehalten wird',
@@ -64,7 +65,7 @@ const wording = {
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const policy = policyInForce(records);
+  const policy = documentOf(records, 'information_security_policy');
   const day = (id: string) => {
     const value = text(answers, id);
     return value ? date(language, value) : gap(w.dateMissing);
@@ -75,8 +76,8 @@ function write(language: Language, { records, answers, today }: DraftInput): str
     [heading(1, w.purpose), w.purposeText(organization)],
     [
       heading(2, w.policy),
-      policy
-        ? w.policyText(policy.title, policy.version, policy.confirmedOn && date(language, policy.confirmedOn))
+      policy && policy.versionInForce !== null
+        ? w.policyText(policy.title, policy.versionInForce, policy.confirmedOn && date(language, policy.confirmedOn))
         : gap(w.policyMissing),
       '',
       w.learning,

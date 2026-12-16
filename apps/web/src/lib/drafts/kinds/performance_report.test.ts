@@ -57,7 +57,7 @@ describe('the performance report draft', () => {
         '  - Personio, due 2026-12-01',
         '- Applicable controls: 1 (Implemented: 1)',
         '- Controls not applicable: 1',
-        '- Failing checks in scans: 2 (Web shop: 2)',
+        '- Failing checks in scans: 2 (server scan of Web shop: 2)',
       ].join('\n'),
     );
   });

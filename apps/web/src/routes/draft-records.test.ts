@@ -36,8 +36,7 @@ describe('the records a draft loads', () => {
     ]);
     expect(result).toMatchObject({
       records: {
-        suppliers: [{ path: '/suppliers' }],
-        reviewedSuppliers: [{ path: '/suppliers' }, { path: '/suppliers?state=ended' }],
+        suppliers: [{ path: '/suppliers' }, { path: '/suppliers?state=ended' }],
       },
     });
   });

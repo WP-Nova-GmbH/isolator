@@ -1,5 +1,5 @@
 import { memberName, rows, text, yesNo } from '../answers';
-import { blocks, compose, date, heading } from '../format';
+import { blocks, compose, date, heading, yesNoAndDetails } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
 import type { DraftInput, DraftTemplate, Language } from '../types';
@@ -21,6 +21,8 @@ const wording = {
     planned: 'Changes planned now',
     noChanges: (asOf: string) => `As of ${asOf}, no changes to the ISMS are planned.`,
     changesMissing: 'the changes planned now, or that there are none',
+    whichChanges: 'the changes planned now',
+    changesContradicted: 'whether these changes are planned, as the answer was that none are',
     changeLabel: 'Change',
     changeMissing: 'the change',
     reasonLabel: 'Reason',
@@ -43,6 +45,8 @@ const wording = {
     planned: 'Derzeit geplante Änderungen',
     noChanges: (asOf: string) => `Stand ${asOf} sind keine Änderungen am ${de.isms} geplant.`,
     changesMissing: 'die derzeit geplanten Änderungen, oder dass keine geplant sind',
+    whichChanges: 'die derzeit geplanten Änderungen',
+    changesContradicted: 'ob diese Änderungen geplant sind, da die Antwort war, dass keine geplant sind',
     changeLabel: 'Änderung',
     changeMissing: 'die Änderung',
     reasonLabel: de.reason,
@@ -57,18 +61,21 @@ const wording = {
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const organization = records.organizationName || gap(w.organizationMissing);
-  const changes = rows(answers, 'changes');
-  const planned =
-    yesNo(answers, 'hasChanges') === false
-      ? [w.noChanges(date(language, today))]
-      : changes.length
-        ? blocks(changes, [
-            { id: 'change', label: w.changeLabel, missing: w.changeMissing },
-            { id: 'reason', label: w.reasonLabel, missing: w.reasonMissing },
-            { id: 'owner', label: w.ownerLabel, missing: w.ownerMissing, show: (id) => memberName(records, id) },
-            { id: 'due', label: w.dueLabel, missing: w.dueMissing, show: (iso) => date(language, iso) },
-          ])
-        : [gap(w.changesMissing)];
+  const planned = yesNoAndDetails(
+    yesNo(answers, 'hasChanges'),
+    blocks(rows(answers, 'changes'), [
+      { id: 'change', label: w.changeLabel, missing: w.changeMissing },
+      { id: 'reason', label: w.reasonLabel, missing: w.reasonMissing },
+      { id: 'owner', label: w.ownerLabel, missing: w.ownerMissing, show: (id) => memberName(records, id) },
+      { id: 'due', label: w.dueLabel, missing: w.dueMissing, show: (iso) => date(language, iso) },
+    ]),
+    {
+      no: w.noChanges(date(language, today)),
+      missing: w.changesMissing,
+      yesMissing: w.whichChanges,
+      contradicted: w.changesContradicted,
+    },
+  );
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],

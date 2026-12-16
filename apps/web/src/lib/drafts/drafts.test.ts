@@ -5,7 +5,16 @@ import type { RiskCriteria } from '@/lib/risks';
 import { prefilledAnswers } from './answers';
 import { DRAFT_KINDS, draftTemplate, writeDraft } from './index';
 import { emptyRecords, records, today } from './kinds/fixture';
-import { LANGUAGES, type Answers, type Column, type DraftInput, type DraftTemplate, type Row } from './types';
+import {
+  LANGUAGES,
+  type Answers,
+  type Column,
+  type DraftInput,
+  type DraftRecords,
+  type DraftTemplate,
+  type RecordSource,
+  type Row,
+} from './types';
 
 // The rules every template follows. Each kind's own test checks what it draws from records and
 // answers; this one checks that no template can break the rules, whatever it is given.
@@ -58,6 +67,31 @@ function everythingAnswered(template: DraftTemplate, yes: boolean): Answers {
   return answers;
 }
 
+/** What each source puts in the records; the Organization's name and its Members always come. */
+const LOADS: Record<RecordSource, readonly (keyof DraftRecords)[]> = {
+  assets: ['assets', 'scans'],
+  suppliers: ['suppliers'],
+  soa: ['soa'],
+  risks: ['risks', 'riskCriteria'],
+  riskAssessments: ['riskAssessments', 'nextRiskAssessment'],
+  nonconformities: ['nonconformities'],
+  incidents: ['incidents'],
+  documents: ['documents'],
+  tasks: ['tasks'],
+  evidence: ['evidence'],
+  supplierReviews: ['supplierReviews', 'suppliers'],
+};
+
+/** The fixture as the loader gives it to a template: only what its needs load, the rest empty. */
+function onlyNeeded(template: DraftTemplate): DraftRecords {
+  const loaded = template.needs.flatMap((source) => LOADS[source]);
+  return {
+    ...emptyRecords(records.organizationName),
+    members: records.members,
+    ...Object.fromEntries(loaded.map((key) => [key, records[key]])),
+  };
+}
+
 const inputs = (template: DraftTemplate): [string, DraftInput][] => [
   ['no records and no answers', { records: emptyRecords(), answers: {}, today }],
   ['the records and their suggestions', { records, answers: prefilledAnswers(template.questions, { records, today }), today }],
@@ -103,6 +137,17 @@ for (const template of templates) {
     for (const { id: language } of LANGUAGES) {
       describe(`in ${language}`, () => {
         const input = { records: emptyRecords(), answers: {}, today };
+
+        // A record a template reads but doesn't list is never loaded, so the draft would count none.
+        it('reads only the records its needs load', () => {
+          const from = (given: DraftRecords) =>
+            writeDraft(template, language, {
+              records: given,
+              answers: prefilledAnswers(template.questions, { records: given, today }),
+              today,
+            });
+          expect(from(onlyNeeded(template))).toEqual(from(records));
+        });
 
         it('drafts from no records and no answers, with a gap for every missing fact', () => {
           const { title, content } = writeDraft(template, language, input);

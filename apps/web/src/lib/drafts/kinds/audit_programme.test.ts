@@ -50,7 +50,7 @@ describe('the internal audit programme draft', () => {
 
   it('suggests the open Nonconformities as areas to look at, and the Members as auditors', () => {
     const content = draft(auditProgramme, 'en', answers);
-    expect(content).toContain('Open Nonconformities, as areas to look at:\n- NC-001 Backups not tested since spring');
+    expect(content).toContain('Suggestion, keep or delete: these open Nonconformities as areas to look at:\n- NC-001 Backups not tested since spring');
     expect(content).not.toContain('NC-002');
     expect(content).toContain(
       'Members in Isolator who could audit, as of 2026-12-16:\n- Anna Weber, Administrator\n- Ben Krause, Editor\n- Clara Vogel, Reviewer',

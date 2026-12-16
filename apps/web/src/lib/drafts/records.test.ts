@@ -16,7 +16,6 @@ import {
   ownedKinds,
   ownershipOf,
   personalDataSuppliersOf,
-  policyInForce,
   shapeRecords,
   sitesOf,
   unownedOf,
@@ -348,32 +347,6 @@ describe('Incidents and Nonconformities in a draft', () => {
   });
 });
 
-describe('the policy in force', () => {
-  const policy = (overrides: Partial<IsmsDocument>) =>
-    document('Information security policy', { kind: 'information_security_policy', ...overrides });
-
-  it('is the policy with a confirmed version, with that version and the day it was confirmed', () => {
-    const records = shapeRecords(
-      { documents: [policy({ version: 3, versionInForce: 2, lastConfirmedAt: '2026-10-05T09:30:00.000Z' })] },
-      app,
-    );
-    expect(policyInForce(records)).toEqual({
-      title: 'Information security policy',
-      version: 2,
-      confirmedOn: '2026-10-05',
-    });
-  });
-
-  it('is missing while the policy is only a draft, or withdrawn', () => {
-    expect(policyInForce(shapeRecords({ documents: [policy({})] }, app))).toBeUndefined();
-    expect(
-      policyInForce(
-        shapeRecords({ documents: [policy({ versionInForce: 1, lastConfirmedAt: '2026-01-01T00:00:00Z', withdrawnAt: '2026-06-01' })] }, app),
-      ),
-    ).toBeUndefined();
-  });
-});
-
 describe('Tasks in a draft', () => {
   const task = (
     title: string,
@@ -416,7 +389,7 @@ describe('Supplier reviews in a draft', () => {
   it('gathers the reviews of every Supplier, ended ones too, by date', () => {
     const records = shapeRecords(
       {
-        reviewedSuppliers: [
+        suppliers: [
           supplier('S-02', 'Personio', { reviews: [review('2026-06-01', 'no_concerns')] }),
           supplier('S-01', 'AWS', { reviews: [review('2026-09-15', 'concerns'), review('2025-09-10', 'no_concerns')] }),
           supplier('S-03', 'Old host', { endedAt: '2026-03-01', reviews: [review('2026-02-01', 'stop_using')] }),
@@ -430,6 +403,7 @@ describe('Supplier reviews in a draft', () => {
       { supplier: 'Personio', reviewedOn: '2026-06-01', outcome: 'no_concerns' },
       { supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
     ]);
+    expect(records.suppliers.map((supplier) => supplier.name)).toEqual(['AWS', 'Personio']);
   });
 });
 
@@ -480,8 +454,8 @@ describe('Evidence, scans and Risk assessments in a draft', () => {
 
   it('keeps the Risk assessments, oldest first', () => {
     expect(records.riskAssessments).toEqual([
-      { title: 'Risk assessment 2025', date: '2025-11-20', completed: true, risks: 4, aboveThreshold: 1 },
-      { title: 'Risk assessment 2026', date: '2026-12-01', completed: false, risks: 3, aboveThreshold: 2 },
+      { title: 'Risk assessment 2025', date: '2025-11-20', completed: true, aboveThreshold: 1 },
+      { title: 'Risk assessment 2026', date: '2026-12-01', completed: false, aboveThreshold: 2 },
     ]);
   });
 

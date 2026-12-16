@@ -14,8 +14,8 @@ const records: DraftRecords = {
     { name: 'Payroll export', type: 'information', location: '', ownerId: null, technicalOwnerId: null },
   ],
   suppliers: [
-    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: null, nextReviewOn: '2027-06-01' },
-    { ref: 'S-02', name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null, ownerId: null, nextReviewOn: '2027-06-01' },
+    { name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: null, nextReviewOn: '2027-06-01' },
+    { name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null, ownerId: null, nextReviewOn: '2027-06-01' },
   ],
 };
 
@@ -66,16 +66,23 @@ describe('the scope draft', () => {
   });
 
   it('says nothing is excluded only when the Member said so', () => {
-    expect(draft('en', { answers: { ...answers, hasExclusions: false } })).toContain(
+    expect(draft('en', { answers: { ...answers, hasExclusions: false, exclusions: [] } })).toContain(
       'Nothing within the legal entities and sites above is left out of the ISMS.',
     );
-    expect(draft('de', { answers: { ...answers, hasExclusions: false } })).toContain(
+    expect(draft('de', { answers: { ...answers, hasExclusions: false, exclusions: [] } })).toContain(
       'Nichts von dem, was oben unter „Rechtliche Einheiten“ und „Standorte“ steht, ist vom ISMS ausgenommen.',
     );
     const unanswered = draft('en', { answers: { ...answers, hasExclusions: undefined, exclusions: [] } });
     expect(unanswered).toContain('[[TODO: whether anything is left out of the ISMS, and why]]');
     const yesButNone = draft('de', { answers: { ...answers, hasExclusions: true, exclusions: [] } });
     expect(yesButNone).toContain('[[TODO: was vom ISMS ausgenommen ist, und warum]]');
+  });
+
+  it('keeps exclusions listed after a no, below a gap asking which is right', () => {
+    const content = draft('en', { answers: { ...answers, hasExclusions: false } });
+    expect(content).toContain(
+      '7. Exclusions\n[[TODO: whether these exclusions apply, as the answer was that nothing is left out]]\n- Exclusion: Payroll',
+    );
   });
 
   it('marks an exclusion without a reason', () => {

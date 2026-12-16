@@ -43,6 +43,13 @@ describe('the risk treatment methodology draft', () => {
     );
   });
 
+  it('doesn’t call a risk still above the threshold before it is rated after treatment', () => {
+    const unrated = { ...records.risks[0], ref: 'R-04', title: 'Phishing', residualBand: null, aboveThreshold: true };
+    const content = draft(riskTreatmentMethodology, 'de', answers, { risks: [...records.risks, unrated] });
+    expect(content).toContain('Nach der Behandlung noch über der Akzeptanzschwelle:\n- R-03 Cloud outage\n\n');
+    expect(content).toContain('Mit Behandlung, aber noch ohne Einstufung nach der Behandlung:\n- R-04 Phishing');
+  });
+
   it('marks who may accept a remaining risk, and how progress is reviewed', () => {
     const content = draft(riskTreatmentMethodology, 'en', {});
     expect(content).toContain('needs the approval of [[TODO: who]], in addition to the risk owner’s Confirmation.');

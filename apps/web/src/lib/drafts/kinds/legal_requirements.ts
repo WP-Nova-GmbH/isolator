@@ -54,9 +54,9 @@ const wording = {
         `Diese ${de.suppliers} verarbeiten ${de.personalData} für die ${de.organization}, daher gilt voraussichtlich Datenschutzrecht: ${names}.`,
       ),
     contracts: de.contractualObligations,
-    contractsMissing: 'Sicherheitspflichten aus Verträgen mit Kunden und anderen',
-    certifications: `${de.certifications}, die Kunden verlangen`,
-    certificationsMissing: `${de.certifications} oder Testate, die Kunden verlangen, oder dass es keine gibt`,
+    contractsMissing: `Sicherheitspflichten aus Verträgen mit ${de.customers} und anderen`,
+    certifications: `${de.certifications}, die ${de.customers} verlangen`,
+    certificationsMissing: `${de.certifications} oder Testate, die ${de.customers} verlangen, oder dass es keine gibt`,
     upkeep: 'Pflege dieser Liste',
     upkeepText: (who: string, interval: string) =>
       `${who} hält diese Liste aktuell. Sie wird ${interval} geprüft.`,

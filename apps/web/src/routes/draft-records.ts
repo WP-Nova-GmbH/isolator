@@ -35,13 +35,14 @@ const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
   // Every Task, open or not, of the records still in use.
   tasks: async () => ({ tasks: await api<ApiTask[]>('/tasks') }),
   evidence: async () => ({ evidence: await api<EvidenceItem[]>('/evidence') }),
-  // A review held in a period counts even if its Supplier has ended since.
+  // Ended ones too: a review held in a period counts even if its Supplier has ended since. The
+  // records keep only the active ones as the Suppliers.
   supplierReviews: async () => {
     const [suppliers, ended] = await Promise.all([
       api<Supplier[]>('/suppliers'),
       api<Supplier[]>('/suppliers?state=ended'),
     ]);
-    return { suppliers, reviewedSuppliers: [...suppliers, ...ended] };
+    return { suppliers: [...suppliers, ...ended] };
   },
 };
 

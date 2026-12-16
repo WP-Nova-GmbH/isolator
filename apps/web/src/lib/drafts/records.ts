@@ -41,8 +41,6 @@ export interface LoadedRecords {
   documents?: IsmsDocument[];
   tasks?: ApiTask[];
   evidence?: EvidenceItem[];
-  /** Every Supplier, active or ended, for the reviews held. */
-  reviewedSuppliers?: Supplier[];
 }
 
 /** From the app loader, which every page already has. */
@@ -140,8 +138,7 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
       .sort((a, b) => byText(a.name, b.name)),
     suppliers: (loaded.suppliers ?? [])
       .filter((supplier) => supplier.endedAt === null)
-      .map(({ ref, name, provides, criticality, handlesPersonalData, ownerId, nextReviewOn }) => ({
-        ref,
+      .map(({ name, provides, criticality, handlesPersonalData, ownerId, nextReviewOn }) => ({
         name,
         provides,
         criticality,
@@ -191,13 +188,7 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
     // later of two completed on the same day comes last, and the titles of reviews are all alike.
     riskAssessments: [...(loaded.riskAssessments?.assessments ?? [])]
       .reverse()
-      .map(({ title, date, completed, risks, aboveThreshold }) => ({
-        title,
-        date,
-        completed,
-        risks,
-        aboveThreshold,
-      }))
+      .map(({ title, date, completed, aboveThreshold }) => ({ title, date, completed, aboveThreshold }))
       .sort((a, b) => a.date.localeCompare(b.date)),
     documents: (loaded.documents ?? [])
       .filter((document) => document.withdrawnAt === null)
@@ -218,7 +209,8 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
     evidence: (loaded.evidence ?? [])
       .map(({ ref, title, expiresOn }) => ({ ref, title, expiresOn }))
       .sort((a, b) => byText(a.ref, b.ref) || byText(a.title, b.title)),
-    supplierReviews: (loaded.reviewedSuppliers ?? [])
+    // Ended Suppliers too, when the reviews were loaded: a review held in a period still counts.
+    supplierReviews: (loaded.suppliers ?? [])
       .flatMap((supplier) =>
         supplier.reviews.map(({ reviewedOn, outcome }) => ({
           supplier: supplier.name,
@@ -336,18 +328,6 @@ export function unownedOf(records: DraftRecords): { assets: string[]; suppliers:
       .filter((supplier) => supplier.ownerId === null)
       .map((supplier) => supplier.name),
   };
-}
-
-/** The information security policy in force: its title, version and when it was confirmed. */
-export function policyInForce(
-  records: DraftRecords,
-): { title: string; version: number; confirmedOn: string | null } | undefined {
-  const policy = records.documents.find(
-    (document) => document.kind === 'information_security_policy' && document.versionInForce !== null,
-  );
-  return policy
-    ? { title: policy.title, version: policy.versionInForce!, confirmedOn: policy.confirmedOn }
-    : undefined;
 }
 
 /**

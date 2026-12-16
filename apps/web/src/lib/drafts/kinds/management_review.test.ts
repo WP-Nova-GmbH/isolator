@@ -89,6 +89,23 @@ describe('the management review draft', () => {
     );
   });
 
+  it('lists a Nonconformity open for all of a past period, found before it and closed after it', () => {
+    const past = { ...answers, from: '2025-02-01', to: '2025-06-30' };
+    const throughout = { ...records.nonconformities[1], ref: 'NC-009', foundOn: '2025-01-10', closedOn: '2025-12-01' };
+    const content = draft(managementReview, 'en', past, { ...withDocuments, nonconformities: [throughout] });
+    expect(content).toContain('- NC-009 Visitor log missing: closed on 2025-12-01');
+    expect(content).not.toContain('No Nonconformity was open, found or closed in the period reviewed.');
+  });
+
+  it('refers to the latest confirmed review as the previous one, not a newer draft', () => {
+    // A newer review still being written, dated by its author.
+    const draftReview = { ...doc('Management review 2027', 'management_review', false), datedOn: '2026-12-10' };
+    const documents = [...withDocuments.documents, draftReview];
+    expect(draft(managementReview, 'en', answers, { ...withDocuments, documents })).toContain(
+      'The previous management review is “Management review 2026”',
+    );
+  });
+
   it('lists the open risk treatment Tasks', () => {
     expect(draft(managementReview, 'en', answers, withDocuments)).toContain(
       '10. Risk treatment\nOpen Tasks to treat risks:\n- R-02 Encrypt the laptops: overdue, Anna Weber, due 2026-12-01',

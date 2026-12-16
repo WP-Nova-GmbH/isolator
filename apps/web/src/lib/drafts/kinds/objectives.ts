@@ -26,7 +26,7 @@ const wording = {
       resources: ['Resources', 'what it needs'],
       evaluation: ['How it is evaluated', 'how the result is evaluated'],
     },
-    candidates: 'Candidates from your records',
+    candidates: 'Candidates from the records',
     candidatesText: (asOf: string) =>
       suggestion('en', `as of ${asOf}, these records may call for an objective.`),
     risks: 'Risks above the acceptance threshold:',

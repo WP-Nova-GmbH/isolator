@@ -73,7 +73,6 @@ describe('the figures of a period', () => {
       title: 'Risk assessment 2026',
       date: '2026-03-01',
       completed: true,
-      risks: 3,
       aboveThreshold: 2,
     });
     expect(asOfToday.riskAssessmentInProgress).toBeNull();

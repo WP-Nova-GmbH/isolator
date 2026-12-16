@@ -47,6 +47,7 @@ const wording = {
     noTreatment: 'No treatment chosen yet',
     remaining: 'Still above the acceptance threshold after treatment:',
     noneRemaining: 'No treated risk is still above the acceptance threshold.',
+    unrated: 'With a treatment, but not yet rated after treatment:',
     registerEmpty: (asOf: string) => `As of ${asOf}, the risk register is still empty.`,
   },
   de: {
@@ -81,6 +82,7 @@ const wording = {
     noTreatment: `Noch keine ${de.treatment} gewählt`,
     remaining: `Nach der ${de.treatment} noch über der ${de.acceptanceThreshold}:`,
     noneRemaining: `Kein behandeltes ${de.risk} liegt noch über der ${de.acceptanceThreshold}.`,
+    unrated: `Mit ${de.treatment}, aber noch ohne ${de.rating} nach der ${de.treatment}:`,
     registerEmpty: (asOf: string) => `Stand ${asOf} ist das ${de.riskRegister} noch leer.`,
   },
 };
@@ -97,14 +99,17 @@ function status(w: Words, language: Language, records: DraftRecords, asOf: strin
     ] as const),
     [w.noTreatment, risks.filter((risk) => risk.treatment === null).length] as const,
   ].filter(([, count]) => count > 0);
-  const remaining = risks.filter((risk) => risk.treatment !== null && risk.aboveThreshold);
+  // Only a rating after treatment says what remains; until then a risk is listed as not rated.
+  const treated = risks.filter((risk) => risk.treatment !== null);
+  const remaining = treated.filter((risk) => risk.residualBand !== null && risk.aboveThreshold);
+  const unrated = treated.filter((risk) => risk.residualBand === null);
+  const named = (list: typeof risks) => bullets(list.map((risk) => `${risk.ref} ${risk.title}`));
   return [
     w.statusText(asOf),
     ...bullets(counts.map(([label, count]) => `${label}: ${count}`)),
     '',
-    ...(remaining.length
-      ? [w.remaining, ...bullets(remaining.map((risk) => `${risk.ref} ${risk.title}`))]
-      : [w.noneRemaining]),
+    ...(remaining.length ? [w.remaining, ...named(remaining)] : [w.noneRemaining]),
+    ...(unrated.length ? ['', w.unrated, ...named(unrated)] : []),
   ];
 }
 

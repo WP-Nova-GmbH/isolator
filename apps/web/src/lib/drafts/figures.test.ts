@@ -30,18 +30,28 @@ describe('the scan figures', () => {
   it('never read as all passing when checks couldn’t run or scans are missing or old', () => {
     expect(lines('en', records)).toEqual(
       expect.arrayContaining([
-        '- Failing checks in scans: 2 (Web shop: 2)',
-        '- Checks in scans that couldn’t run: 3 (Mail server: 3)',
-        '- Assets waiting for their first scan: 1 (New box)',
-        '- Overdue scans, the last one 3 or more days ago: 1 (Old box, last scan on 2026-12-01)',
+        '- Failing checks in scans: 2 (server scan of Web shop: 2)',
+        '- Checks in scans that couldn’t run: 3 (server scan of Mail server: 3)',
+        '- Scans waiting for their first run: 1 (server scan of New box)',
+        '- Overdue scans, the last one 3 or more days ago: 1 (server scan of Old box, last scan on 2026-12-01)',
       ]),
     );
     expect(lines('de', records)).toEqual(
       expect.arrayContaining([
-        '- Prüfungen in Scans, die nicht laufen konnten: 3 (Mail server: 3)',
-        '- Assets, die auf ihren ersten Scan warten: 1 (New box)',
-        '- Überfällige Scans, der letzte vor 3 oder mehr Tagen: 1 (Old box, letzter Scan am 01.12.2026)',
+        '- Prüfungen in Scans, die nicht laufen konnten: 3 (Server-Scan von Mail server: 3)',
+        '- Scans, die auf ihren ersten Lauf warten: 1 (Server-Scan von New box)',
+        '- Überfällige Scans, der letzte vor 3 oder mehr Tagen: 1 (Server-Scan von Old box, letzter Scan am 01.12.2026)',
       ]),
+    );
+  });
+
+  it('tell an asset’s server scan from its repository scan', () => {
+    const records = {
+      ...emptyRecords(),
+      scans: [scan('Web shop', { failing: 2 }), scan('Web shop', { source: 'repository', failing: 1 })],
+    };
+    expect(lines('en', records)).toContain(
+      '- Failing checks in scans: 3 (server scan of Web shop: 2, repository scan of Web shop: 1)',
     );
   });
 

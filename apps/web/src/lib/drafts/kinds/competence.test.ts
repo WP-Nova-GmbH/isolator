@@ -43,7 +43,7 @@ describe('the competence records draft', () => {
         '- Person: Ben Krause',
         '  Role in Isolator: Editor',
         '  Responsible for: risks, assets, Suppliers, Incidents, Nonconformities, Documents',
-        '  Evidence: Ten years as system administrator',
+        '  Shown by: Ten years as system administrator',
         '  Date: 2026-01-01',
       ].join('\n'),
     );
@@ -52,7 +52,7 @@ describe('the competence records draft', () => {
   it('names each Member without evidence of competence in a gap', () => {
     const content = draft(competence, 'en', { ...answers, evidence: prefilled.slice(0, 2) });
     expect(content).toContain(
-      '- Person: Clara Vogel\n  Role in Isolator: Reviewer\n  Evidence: [[TODO: training, certificate or experience that shows the competence of Clara Vogel]]',
+      '- Person: Clara Vogel\n  Role in Isolator: Reviewer\n  Shown by: [[TODO: training, certificate or experience that shows the competence of Clara Vogel]]',
     );
     expect(content).toContain('[[TODO: training, certificate or experience that shows the competence of Anna Weber]]');
     expect(countGaps(content)).toBe(3);

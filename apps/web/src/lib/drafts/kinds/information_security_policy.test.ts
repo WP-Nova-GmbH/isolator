@@ -49,7 +49,7 @@ describe('the information security policy draft', () => {
 
   it('marks the scope and objectives Documents when there are none', () => {
     const content = draft(informationSecurityPolicy, 'en', answers, { documents: [] });
-    expect(content).toContain('[[TODO: the title of the scope document]]');
+    expect(content).toContain('[[TODO: the title of the scope Document]]');
     expect(content).toContain('[[TODO: the title of the objectives document]]');
     expect(countGaps(content)).toBe(2);
   });

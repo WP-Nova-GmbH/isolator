@@ -29,7 +29,8 @@ const wording = {
     personMissing: 'who',
     isolatorRole: 'Role in Isolator',
     owns: 'Responsible for',
-    evidenceLabel: 'Evidence',
+    // Not "Evidence", which in Isolator is a file on an SoA entry.
+    evidenceLabel: 'Shown by',
     evidenceMissing: (name: string) => `training, certificate or experience that shows the competence of ${name}`,
     evidenceMissingAnyone: 'training, certificate or experience',
     dateLabel: 'Date',
@@ -62,7 +63,7 @@ const wording = {
     personMissing: 'wer',
     isolatorRole: `${de.role} in Isolator`,
     owns: 'Verantwortlich für',
-    evidenceLabel: 'Nachweis',
+    evidenceLabel: 'Belegt durch',
     evidenceMissing: (name: string) => `${de.training}, Zertifikat oder Erfahrung als Nachweis der ${de.competence} von ${name}`,
     evidenceMissingAnyone: `${de.training}, Zertifikat oder Erfahrung`,
     dateLabel: 'Datum',

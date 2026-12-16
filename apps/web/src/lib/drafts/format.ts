@@ -19,6 +19,19 @@ export function bulletsOrGap(items: readonly string[], missing: string): string[
 }
 
 /**
+ * A yes or no and the rows or text that go with a yes. What was given says yes by itself. After a
+ * no it is kept anyway, below a gap asking which is right, so nothing the Member typed is dropped.
+ */
+export function yesNoAndDetails(
+  answer: boolean | undefined,
+  details: readonly string[],
+  w: { no: string; missing: string; yesMissing: string; contradicted: string },
+): string[] {
+  if (answer === false) return details.length ? [gap(w.contradicted), ...details] : [w.no];
+  return details.length ? [...details] : [gap(answer ? w.yesMissing : w.missing)];
+}
+
+/**
  * Common practice the draft suggests, never a fact about the Organization: the Member keeps it
  * or deletes it. The text follows a colon, so in German it starts with a capital.
  */

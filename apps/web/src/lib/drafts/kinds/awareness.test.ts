@@ -40,6 +40,6 @@ describe('the awareness records draft', () => {
   it('writes the session dates as given, without checking them against today', () => {
     const content = draft(awareness, 'en', { ...answers, lastSession: '2027-01-10', nextSession: '2025-05-01' }, { documents });
     expect(content).toContain('Last session: 2027-01-10\nNext session: 2025-05-01');
-    expect(draft(awareness, 'de', answers, { documents })).toContain('Letzte Schulung: 15.09.2026\nNächste Schulung: 15.03.2027');
+    expect(draft(awareness, 'de', answers, { documents })).toContain('Letzte Sensibilisierung: 15.09.2026\nNächste Sensibilisierung: 15.03.2027');
   });
 });
