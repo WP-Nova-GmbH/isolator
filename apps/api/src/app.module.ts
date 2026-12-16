@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { ControlsModule } from './controls/controls.module';
 import { DbModule } from './db/db.module';
 import { DocumentsModule } from './documents/documents.module';
+import { DraftingModule } from './drafting/drafting.module';
 import { FilesModule } from './files/files.module';
 import { GitHubModule } from './github/github.module';
 import { HealthController } from './health/health.controller';
@@ -40,6 +41,7 @@ import { TasksModule } from './tasks/tasks.module';
     NonconformitiesModule,
     SoaModule,
     DocumentsModule,
+    DraftingModule,
     TasksModule,
   ],
   controllers: [HealthController],

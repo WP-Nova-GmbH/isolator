@@ -11,6 +11,9 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   // Servers send their scans as text. See server-scans/script.ts.
   app.useBodyParser('text', { limit: '10mb' });
+  // A chat about a draft carries the records the dialog loaded, which outgrow the default 100 kB
+  // in a large Organization. See drafting/input.ts.
+  app.useBodyParser('json', { limit: '2mb' });
   app.enableShutdownHooks();
 
   // The production image serves the web app from here, so it shares one address with the API.

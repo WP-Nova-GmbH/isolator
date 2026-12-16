@@ -1,4 +1,4 @@
-import type { DocumentKind } from '@isolator/document-kinds';
+import type { ChoiceOptionShape, ColumnShape, DocumentKind, QuestionShape } from '@isolator/document-kinds';
 import type { RiskBand } from '@/components/risk-score';
 import type { AssetType } from '@/lib/assets';
 import type { Role } from '@/lib/members';
@@ -227,37 +227,26 @@ export interface PrefillInput {
 
 type Prefill<T> = (input: PrefillInput) => T | undefined;
 
-export interface ChoiceOption {
-  value: string;
-  /** In the dialog, which is English like the rest of the interface. */
-  label: string;
+export interface ChoiceOption extends ChoiceOptionShape {
   /** In the draft. */
   wording: Wording;
 }
 
-interface QuestionBase {
-  id: string;
-  /** English, like the rest of the interface. */
-  label: string;
-  hint?: string;
-}
+export type Column = ColumnShape<ChoiceOption>;
 
-export type Column = {
-  id: string;
-  label: string;
-} & (
-  | { type: 'text' | 'longText' | 'date' | 'member' }
-  | { type: 'choice'; options: readonly ChoiceOption[] }
-);
+/** What a question's prefill gives: the same kind of value as its answer. */
+type PrefillValue<Q> = Q extends { type: 'lines' }
+  ? readonly string[]
+  : Q extends { type: 'yesNo' }
+    ? boolean
+    : Q extends { type: 'table' }
+      ? readonly Row[]
+      : string;
 
-export type Question = QuestionBase &
-  (
-    | { type: 'text' | 'longText' | 'date' | 'member'; prefill?: Prefill<string> }
-    | { type: 'lines'; prefill?: Prefill<readonly string[]> }
-    | { type: 'choice'; options: readonly ChoiceOption[]; prefill?: Prefill<string> }
-    | { type: 'yesNo'; prefill?: Prefill<boolean> }
-    | { type: 'table'; columns: readonly Column[]; prefill?: Prefill<readonly Row[]> }
-  );
+type WithPrefill<Q> = Q extends unknown ? Q & { prefill?: Prefill<PrefillValue<Q>> } : never;
+
+/** A question as the shared package defines it, and how this app prefills it from records. */
+export type Question = WithPrefill<QuestionShape<ChoiceOption>>;
 
 export interface DraftInput {
   records: DraftRecords;

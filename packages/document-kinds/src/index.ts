@@ -212,3 +212,35 @@ export const GAP_MARKER = '[[TODO:';
 export function countGaps(text: string): number {
   return text.split(GAP_MARKER).length - 1;
 }
+
+// What a draft question is, without how the web app prefills it. The web app defines each kind's
+// questions; the API gets them with a chat about a draft, checks them, and builds the shape of
+// the answers from them. See spec/SPEC-document-drafts-chat.md.
+
+export interface ChoiceOptionShape {
+  value: string;
+  /** English, like the rest of the interface. */
+  label: string;
+}
+
+/** A table question's column. A Member column holds the Member's id. */
+export type ColumnShape<Option extends ChoiceOptionShape = ChoiceOptionShape> = {
+  id: string;
+  label: string;
+} & (
+  | { type: 'text' | 'longText' | 'date' | 'member' }
+  | { type: 'choice'; options: readonly Option[] }
+);
+
+export type QuestionShape<Option extends ChoiceOptionShape = ChoiceOptionShape> = {
+  id: string;
+  /** English, like the rest of the interface. */
+  label: string;
+  hint?: string;
+} & (
+  | { type: 'text' | 'longText' | 'date' | 'member' }
+  | { type: 'lines' }
+  | { type: 'choice'; options: readonly Option[] }
+  | { type: 'yesNo' }
+  | { type: 'table'; columns: readonly ColumnShape<Option>[] }
+);
