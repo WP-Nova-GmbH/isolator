@@ -244,3 +244,6 @@ export type QuestionShape<Option extends ChoiceOptionShape = ChoiceOptionShape> 
   | { type: 'yesNo' }
   | { type: 'table'; columns: readonly ColumnShape<Option>[] }
 );
+
+/** How long a chat about a draft may get: the Member's messages, and the characters in each. */
+export const DRAFT_CHAT_LIMITS = { memberMessages: 50, messageLength: 4000 } as const;

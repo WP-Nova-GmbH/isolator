@@ -53,14 +53,14 @@ A **Draft with Claude** button beside **Draft from records** opens a chat dialog
 
 ### Phase 2: Web
 
-- [ ] Task 5: Checking Claude's answers
-- [ ] Task 6: Reading the stream
-- [ ] Task 7: The chat dialog
-- [ ] Task 8: Draft with Claude beside Content
+- [x] Task 5: Checking Claude's answers
+- [x] Task 6: Reading the stream
+- [x] Task 7: The chat dialog
+- [x] Task 8: Draft with Claude beside Content
 
 ### Checkpoint B: the flow works on a throwaway page
 
-- [ ] Briefing, questions, Finish, preview, Back to chat, Fill in, and both warnings work with a fake stream.
+- [x] Briefing, questions, Finish, preview, Back to chat, Fill in, and both warnings work with a fake stream.
 
 ### Phase 3: Docs and a real run
 

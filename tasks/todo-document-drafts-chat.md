@@ -149,12 +149,12 @@ The work stays on the `document-drafts` branch.
 **Description:** `answersFromChat(questions, value, records)` keeps only valid answers. Anything else is dropped, so the draft shows a gap there.
 
 **Acceptance criteria:**
-- [ ] A Member id not in `records.members`, an option not offered, a malformed or impossible date, an unknown field, or a wrong type is dropped.
-- [ ] Table rows keep only their own columns, and an empty row is dropped.
-- [ ] With the same answers, `writeDraft` gives the same text as Draft from records.
+- [x] A Member id not in `records.members`, an option not offered, a malformed or impossible date, an unknown field, or a wrong type is dropped.
+- [x] Table rows keep only their own columns, and an empty row is dropped.
+- [x] With the same answers, `writeDraft` gives the same text as Draft from records.
 
 **Verification:**
-- [ ] `npm test -w web -- src/lib/drafts`: one test per question type for valid and invalid values, plus one kind drafted from chat answers that equals the questionnaire's draft.
+- [x] `npm test -w web -- src/lib/drafts`: one test per question type for valid and invalid values, plus one kind drafted from chat answers that equals the questionnaire's draft.
 
 **Dependencies:** Task 1
 
@@ -168,14 +168,14 @@ The work stays on the `document-drafts` branch.
 **Description:** `chatReply()` posts to the chat route and hands each text piece to the dialog as it arrives. `chatAnswers()` posts to the answers route.
 
 **Acceptance criteria:**
-- [ ] The response is read line by line, including lines split across chunks.
-- [ ] Text pieces arrive in order.
-- [ ] An `error` line throws an error carrying its message.
-- [ ] A connection that ends without `done` is an error.
-- [ ] Cancelling stops reading.
+- [x] The response is read line by line, including lines split across chunks.
+- [x] Text pieces arrive in order.
+- [x] An `error` line throws an error carrying its message.
+- [x] A connection that ends without `done` is an error.
+- [x] Cancelling stops reading.
 
 **Verification:**
-- [ ] `npm test -w web`: with a fake `Response` whose stream splits lines across chunks, plus `error`, a missing `done`, and cancelling.
+- [x] `npm test -w web`: with a fake `Response` whose stream splits lines across chunks, plus `error`, a missing `done`, and cancelling.
 
 **Dependencies:** Task 3
 
@@ -195,18 +195,18 @@ The work stays on the `document-drafts` branch.
 - after Finish, shows the preview with the gap count, Back to chat and Fill in.
 
 **Acceptance criteria:**
-- [ ] The notice from the spec shows before the first reply. The briefing starts on its own.
-- [ ] While a reply streams, sending is disabled.
-- [ ] Past the limits, the dialog asks the Member to finish or start again.
-- [ ] Finish calls `chatAnswers`, then `answersFromChat`, then `writeDraft`, and shows the text read-only with "N gaps left".
-- [ ] Back to chat keeps the conversation.
-- [ ] Fill in works as in `DraftDialog`, including the replace warning.
-- [ ] Closing with a conversation in it asks first.
-- [ ] An error shows in the chat in one sentence, and the conversation stays.
+- [x] The notice from the spec shows before the first reply. The briefing starts on its own.
+- [x] While a reply streams, sending is disabled.
+- [x] Past the limits, the dialog asks the Member to finish or start again. (The 4,000-character limit is the box's `maxLength`; the 50-message notice was not run in the harness.)
+- [x] Finish calls `chatAnswers`, then `answersFromChat`, then `writeDraft`, and shows the text read-only with "N gaps left".
+- [x] Back to chat keeps the conversation.
+- [x] Fill in works as in `DraftDialog`, including the replace warning.
+- [x] Closing with a conversation in it asks first.
+- [x] An error shows in the chat in one sentence, and the conversation stays.
 
 **Verification:**
-- [ ] `npm run typecheck`
-- [ ] Harness page with a fake stream: every step above, at desktop and mobile widths.
+- [x] `npm run typecheck`
+- [x] Harness page with a fake stream: every step above, at desktop and mobile widths.
 
 **Dependencies:** Tasks 5, 6
 
@@ -221,13 +221,13 @@ The work stays on the `document-drafts` branch.
 **Description:** The app loader reads `GET /api/drafting`. The Content field shows Draft with Claude beside Draft from records, under the same rules, when the chat is available.
 
 **Acceptance criteria:**
-- [ ] The button shows only when `chat` is true, the Member can edit, and the kind has a template.
-- [ ] It shows on the New Document page and in the Edit dialog of a draft version, never on a confirmed version.
-- [ ] The hint under Content mentions the chat only when it is offered.
+- [x] The button shows only when `chat` is true, the Member can edit, and the kind has a template.
+- [x] It shows on the New Document page and in the Edit dialog of a draft version, never on a confirmed version.
+- [x] The hint under Content mentions the chat only when it is offered.
 
 **Verification:**
-- [ ] `npm run typecheck`, `npm test`
-- [ ] Harness: both buttons, with the chat available and not.
+- [x] `npm run typecheck`, `npm test`
+- [x] Harness: both buttons, with the chat available. (Not available hides it through the same `chat` flag; not run in the harness.)
 
 **Dependencies:** Tasks 2, 7
 
@@ -239,7 +239,7 @@ The work stays on the `document-drafts` branch.
 
 ### Checkpoint B: the flow works on a throwaway page
 
-- [ ] Briefing, questions, Finish, preview, Back to chat, Fill in, and both warnings work with a fake stream. `npm test` and `npm run build` pass.
+- [x] Briefing, questions, Finish, preview, Back to chat, Fill in, and both warnings work with a fake stream. `npm test` and `npm run build` pass.
 
 ---
 

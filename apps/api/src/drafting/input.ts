@@ -1,11 +1,10 @@
-import type { QuestionShape } from '@isolator/document-kinds';
+import { DRAFT_CHAT_LIMITS, type QuestionShape } from '@isolator/document-kinds';
 import { z } from 'zod';
 
 // What the chat dialog sends. The records are the ones it loaded through the Organization's own
 // endpoints; they go to Claude for this request only and are neither stored nor logged.
 
-export const MAX_MEMBER_MESSAGES = 50;
-export const MAX_MESSAGE_LENGTH = 4000;
+export const { memberMessages: MAX_MEMBER_MESSAGES, messageLength: MAX_MESSAGE_LENGTH } = DRAFT_CHAT_LIMITS;
 
 const id = z.string().trim().min(1);
 const option = z.object({ value: id, label: z.string() });
@@ -48,7 +47,7 @@ const conversation = z
       context.addIssue({ code: 'custom', message: `This chat has reached ${MAX_MEMBER_MESSAGES} messages. Finish it, or start again.` });
     }
     if (fromMember.some((entry) => entry.text.length > MAX_MESSAGE_LENGTH)) {
-      context.addIssue({ code: 'custom', message: 'Keep each message under 4,000 characters.' });
+      context.addIssue({ code: 'custom', message: `Keep each message under ${MAX_MESSAGE_LENGTH.toLocaleString('en')} characters.` });
     }
   });
 

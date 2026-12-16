@@ -16,6 +16,8 @@ interface ApiRequest {
   body?: unknown;
   /** For what works without signing in, so it doesn't wait for Clerk to load. */
   signedOut?: boolean;
+  /** Cancels the request, such as a chat reply nobody waits for any more. */
+  signal?: AbortSignal;
 }
 
 /** The first signs that someone is back after a pause; their click comes later. */
@@ -42,7 +44,7 @@ export function renewSessionOnReturn() {
 }
 
 /** The raw response, for anything that isn't JSON. Throws ApiError on a refusal. */
-export async function apiResponse(path: string, { method, body, signedOut }: ApiRequest = {}) {
+export async function apiResponse(path: string, { method, body, signedOut, signal }: ApiRequest = {}) {
   const isJson = body !== undefined && !(body instanceof FormData);
   const token = signedOut ? null : await getToken();
   const response = await fetch(`/api${path}`, {
@@ -52,6 +54,7 @@ export async function apiResponse(path: string, { method, body, signedOut }: Api
       ...(token && { authorization: `Bearer ${token}` }),
     },
     body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
+    signal,
   });
   // A token the API refuses stays an error: signing in again would only bring it back here.
   if (response.status === 401 && !token) throw redirect('/sign-in');

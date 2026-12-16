@@ -45,11 +45,13 @@ export interface Invitation {
 
 export async function appLoader() {
   try {
-    const [me, members] = await Promise.all([
+    const [me, members, drafting] = await Promise.all([
       api<CurrentMember>('/members/me'),
       api<Member[]>('/members'),
+      // Whether this install offers Draft with Claude: it does once ANTHROPIC_API_KEY is set.
+      api<{ chat: boolean }>('/drafting'),
     ]);
-    return { me, members };
+    return { me, members, drafting };
   } catch (error) {
     // Signed in, but no Organization yet, such as an Operator who just claimed the install.
     if (error instanceof ApiError && error.status === 403) throw redirect('/organizations');
@@ -57,7 +59,10 @@ export async function appLoader() {
   }
 }
 
-/** The signed-in Member and their Organization's Members, from the app layout's loader. */
+/**
+ * The signed-in Member, their Organization's Members and what drafting the install offers, from the
+ * app layout's loader.
+ */
 export function useAppData() {
   return useRouteLoaderData('app') as Awaited<ReturnType<typeof appLoader>>;
 }

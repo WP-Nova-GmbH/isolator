@@ -33,10 +33,10 @@ const description =
   'Isolator fills in what your records hold. Whatever is still unknown becomes a gap marked [[TODO: …]], which you fill in before confirming.';
 
 /**
- * Drafts a Document from the Organization's records and a few questions. Render it only while it
- * is open: each opening loads the records as they are now and asks again. Answers are not kept.
+ * The records a kind's draft needs, as they are now: null while they load. A failure to load
+ * them is the error, to show in place of the form.
  */
-export function DraftDialog({ template, replacing, onFill, onClose }: DraftDialogProps) {
+export function useDraftRecords(template: DraftTemplate): { records: DraftRecords | null; error?: string } {
   const { me, members } = useAppData();
   const fetcher = useFetcher<typeof draftRecordsLoader>();
   const { load } = fetcher;
@@ -53,6 +53,15 @@ export function DraftDialog({ template, replacing, onFill, onClose }: DraftDialo
         : null,
     [data, me.organizationName, members],
   );
+  return { records, error: data && 'error' in data ? data.error : undefined };
+}
+
+/**
+ * Drafts a Document from the Organization's records and a few questions. Render it only while it
+ * is open: each opening loads the records as they are now and asks again. Answers are not kept.
+ */
+export function DraftDialog({ template, replacing, onFill, onClose }: DraftDialogProps) {
+  const { records, error } = useDraftRecords(template);
 
   return (
     <FormDialog
@@ -74,8 +83,8 @@ export function DraftDialog({ template, replacing, onFill, onClose }: DraftDialo
       ) : (
         <>
           <FormDialogBody>
-            {data && 'error' in data ? (
-              <FormError message={data.error} />
+            {error ? (
+              <FormError message={error} />
             ) : (
               <p className="text-muted-foreground">Loading your records…</p>
             )}
