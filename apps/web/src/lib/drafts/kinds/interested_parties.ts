@@ -86,7 +86,7 @@ const wording = {
       staff: de.staff,
       owners: de.owners,
       authorities: `${de.authorities} und Aufsichtsstellen`,
-      others: `Weitere ${de.interestedParties}`,
+      others: de.otherInterestedParties,
     } satisfies Record<Group, string>,
     groupMissing: {
       customers: 'Kundengruppen und ihre Erwartungen',

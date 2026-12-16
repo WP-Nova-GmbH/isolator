@@ -81,16 +81,16 @@ Implementation follows the numbers. Kinds within a batch don't depend on each ot
 - [x] **Checkpoint C:** batch 1 done; review and commit
 
 ### Batch 2: clauses 5–6
-- [ ] 13 Records: risks, criteria, owners, Document titles
-- [ ] 14 Information security policy (5.2)
-- [ ] 15 Roles and responsibilities (5.3)
-- [ ] 16 Risks and opportunities (6.1.1)
-- [ ] **Checkpoint D:** tests pass; policy and roles on the harness
-- [ ] 17 Risk assessment methodology (6.1.2)
-- [ ] 18 Risk treatment methodology (6.1.3)
-- [ ] 19 Information security objectives (6.2)
-- [ ] 20 ISMS change plan (6.3)
-- [ ] **Checkpoint E:** batch 2 done; review and commit
+- [x] 13 Records: risks, criteria, owners, Document titles
+- [x] 14 Information security policy (5.2)
+- [x] 15 Roles and responsibilities (5.3)
+- [x] 16 Risks and opportunities (6.1.1)
+- [x] **Checkpoint D:** tests pass; policy and roles on the harness
+- [x] 17 Risk assessment methodology (6.1.2)
+- [x] 18 Risk treatment methodology (6.1.3)
+- [x] 19 Information security objectives (6.2)
+- [x] 20 ISMS change plan (6.3)
+- [x] **Checkpoint E:** batch 2 done; review and commit
 
 ### Batch 3: clause 7
 - [ ] 21 Records: Incidents, Nonconformities, all owners, policy in force

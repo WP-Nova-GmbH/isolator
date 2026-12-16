@@ -1,6 +1,8 @@
 import type { DocumentKind } from '@isolator/document-kinds';
+import type { RiskBand } from '@/components/risk-score';
 import type { AssetType } from '@/lib/assets';
 import type { Role } from '@/lib/members';
+import type { RiskTreatment } from '@/lib/risks';
 import type { SupplierCriticality } from '@/lib/suppliers';
 
 // A draft is written from three sources: the Organization's records, the Member's answers to a
@@ -28,6 +30,9 @@ export interface DraftAsset {
   /** Free text, such as "Berlin office" or "AWS eu-central-1". Empty when nobody entered one. */
   location: string;
   address: string;
+  /** The business owner's Member id, or null while unassigned. */
+  ownerId: string | null;
+  technicalOwnerId: string | null;
 }
 
 export interface DraftSupplier {
@@ -36,11 +41,48 @@ export interface DraftSupplier {
   provides: string;
   criticality: SupplierCriticality | null;
   handlesPersonalData: boolean | null;
+  ownerId: string | null;
 }
 
 export interface DraftSoaEntry {
   ref: string;
   applicable: boolean;
+  ownerId: string | null;
+}
+
+/** An open Nonconformity. */
+export interface DraftNonconformity {
+  ref: string;
+  title: string;
+}
+
+/** An open risk. */
+export interface DraftRisk {
+  ref: string;
+  title: string;
+  ownerId: string;
+  /** Likelihood × impact before treatment, and its band from riskBand(). */
+  score: number;
+  band: RiskBand;
+  /** After treatment, once rated. */
+  residualScore: number | null;
+  residualBand: RiskBand | null;
+  treatment: RiskTreatment | null;
+  /**
+   * The rating that stands today, after treatment where rated, is above the acceptance
+   * threshold. The Risk assessments count it the same way.
+   */
+  aboveThreshold: boolean;
+  /** Its rating and treatment as they stand are confirmed. */
+  confirmed: boolean;
+}
+
+export interface DraftRiskCriteria {
+  acceptanceThreshold: number;
+  likelihoodLevels: readonly string[];
+  impactLevels: readonly string[];
+  /** False while the Organization still has the defaults it never saved. */
+  saved: boolean;
 }
 
 export interface DraftDocument {
@@ -60,13 +102,25 @@ export interface DraftRecords {
   assets: readonly DraftAsset[];
   suppliers: readonly DraftSupplier[];
   soa: readonly DraftSoaEntry[];
+  risks: readonly DraftRisk[];
+  /** Null when not loaded. */
+  riskCriteria: DraftRiskCriteria | null;
+  nonconformities: readonly DraftNonconformity[];
   /** When the next Risk assessment is due. Null before the first one. */
   nextRiskAssessment: string | null;
   documents: readonly DraftDocument[];
 }
 
 /** The records a template asks to be loaded. Members and the Organization name always are. */
-export type RecordSource = 'assets' | 'suppliers' | 'soa' | 'riskAssessments' | 'documents';
+export type RecordSource =
+  | 'assets'
+  | 'suppliers'
+  | 'soa'
+  | 'risks'
+  | 'riskCriteria'
+  | 'riskAssessments'
+  | 'nonconformities'
+  | 'documents';
 
 /** A table row: a value per column id. A Member column holds the Member's id. */
 export type Row = Readonly<Record<string, string>>;

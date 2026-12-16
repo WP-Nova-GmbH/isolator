@@ -1,21 +1,16 @@
 import { choice, lines, memberName, text } from '../answers';
 import { bullets, compose, heading } from '../format';
 import { gap } from '../gaps';
+import { REVIEW_INTERVALS } from '../options';
 import { personalDataSuppliersOf } from '../records';
 import { de } from '../terms';
-import type { ChoiceOption, DraftInput, DraftTemplate, Language } from '../types';
+import type { DraftInput, DraftTemplate, Language } from '../types';
 
 // The legal, regulatory and contractual requirements on information security (4.2, A.5.31), and
 // who keeps the list current. Isolator never names a law itself: it only suggests where one is
 // likely, for the Member to keep or delete.
 
 const CONTROL = 'A.5.31';
-
-const intervals: readonly ChoiceOption[] = [
-  { value: 'quarterly', label: 'Every quarter', wording: { en: 'every quarter', de: 'vierteljährlich' } },
-  { value: 'half-yearly', label: 'Every six months', wording: { en: 'every six months', de: 'halbjährlich' } },
-  { value: 'yearly', label: 'Every year', wording: { en: 'once a year', de: 'jährlich' } },
-];
 
 const wording = {
   en: {
@@ -79,7 +74,7 @@ function write(language: Language, { records, answers }: DraftInput): string {
   if (handlers.length) laws.push('', w.personalDataHint(handlers.join(', ')));
 
   const who = memberName(records, text(answers, 'keeper')) ?? gap(w.whoMissing);
-  const interval = choice(answers, 'interval', intervals)?.wording[language] ?? gap(w.intervalMissing);
+  const interval = choice(answers, 'interval', REVIEW_INTERVALS)?.wording[language] ?? gap(w.intervalMissing);
 
   return compose([
     [heading(1, w.purpose), w.purposeText(organization), soa],
@@ -113,7 +108,7 @@ export const legalRequirements: DraftTemplate = {
       hint: 'One per line. Write “None” if there are none.',
     },
     { id: 'keeper', type: 'member', label: 'Who keeps this list current?' },
-    { id: 'interval', type: 'choice', label: 'How often is it reviewed?', options: intervals },
+    { id: 'interval', type: 'choice', label: 'How often is it reviewed?', options: REVIEW_INTERVALS },
   ],
   title: { en: wording.en.title, de: wording.de.title },
   draft: {

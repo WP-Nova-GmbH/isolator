@@ -8,14 +8,14 @@ import { scope } from './scope';
 const records: DraftRecords = {
   ...emptyRecords('Acme GmbH'),
   assets: [
-    { name: 'Customer database', type: 'information', location: 'Berlin office', address: '' },
-    { name: 'Web shop', type: 'software', location: 'AWS eu-central-1', address: '10.0.0.4' },
-    { name: 'Laptops', type: 'hardware', location: 'Berlin office', address: '' },
-    { name: 'Payroll export', type: 'information', location: '', address: '' },
+    { name: 'Customer database', type: 'information', location: 'Berlin office', address: '', ownerId: null, technicalOwnerId: null },
+    { name: 'Web shop', type: 'software', location: 'AWS eu-central-1', address: '10.0.0.4', ownerId: null, technicalOwnerId: null },
+    { name: 'Laptops', type: 'hardware', location: 'Berlin office', address: '', ownerId: null, technicalOwnerId: null },
+    { name: 'Payroll export', type: 'information', location: '', address: '', ownerId: null, technicalOwnerId: null },
   ],
   suppliers: [
-    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true },
-    { ref: 'S-02', name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null },
+    { ref: 'S-01', name: 'AWS', provides: 'Cloud hosting', criticality: 'high', handlesPersonalData: true, ownerId: null },
+    { ref: 'S-02', name: 'Lexware', provides: '', criticality: null, handlesPersonalData: null, ownerId: null },
   ],
 };
 

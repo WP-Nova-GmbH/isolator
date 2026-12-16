@@ -1,8 +1,15 @@
 import type { DocumentKind } from '@isolator/document-kinds';
+import { changePlan } from './kinds/change_plan';
+import { informationSecurityPolicy } from './kinds/information_security_policy';
 import { interestedParties } from './kinds/interested_parties';
 import { legalRequirements } from './kinds/legal_requirements';
+import { objectives } from './kinds/objectives';
 import { organizationContext } from './kinds/organization_context';
 import { processOverview } from './kinds/process_overview';
+import { riskAssessmentMethodology } from './kinds/risk_assessment_methodology';
+import { riskTreatmentMethodology } from './kinds/risk_treatment_methodology';
+import { risksAndOpportunities } from './kinds/risks_and_opportunities';
+import { roles } from './kinds/roles';
 import { scope } from './kinds/scope';
 import type { DraftInput, DraftTemplate, Language } from './types';
 
@@ -16,13 +23,13 @@ export const DRAFT_KINDS: Partial<Record<DocumentKind, DraftTemplate | 'pending'
   legal_requirements: legalRequirements,
   scope,
   process_overview: processOverview,
-  information_security_policy: 'pending',
-  roles: 'pending',
-  risks_and_opportunities: 'pending',
-  risk_assessment_methodology: 'pending',
-  risk_treatment_methodology: 'pending',
-  objectives: 'pending',
-  change_plan: 'pending',
+  information_security_policy: informationSecurityPolicy,
+  roles,
+  risks_and_opportunities: risksAndOpportunities,
+  risk_assessment_methodology: riskAssessmentMethodology,
+  risk_treatment_methodology: riskTreatmentMethodology,
+  objectives,
+  change_plan: changePlan,
   resource_plan: 'pending',
   competence: 'pending',
   awareness: 'pending',

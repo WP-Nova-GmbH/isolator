@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '@/lib/assets';
 import type { IsmsDocument } from '@/lib/documents';
+import type { Nonconformity } from '@/lib/nonconformities';
+import type { Risk, RiskCriteria } from '@/lib/risks';
 import type { SoaEntry } from '@/lib/soa';
 import type { Supplier } from '@/lib/suppliers';
 import {
   assetCountsOf,
   criticalSuppliersOf,
+  documentOf,
   emptyRecords,
+  membersByRole,
+  ownershipOf,
   personalDataSuppliersOf,
   shapeRecords,
   sitesOf,
+  unownedOf,
 } from './records';
 
 const app = {
@@ -45,6 +51,21 @@ function soaEntry(ref: string, applicable: boolean): SoaEntry {
     evidenceCount: 0, expiredEvidence: 0,
   };
 }
+
+function risk(ref: string, likelihood: number, impact: number, overrides: Partial<Risk> = {}): Risk {
+  return {
+    ref, title: ref, ownerId: 'm1', ownerName: 'Anna Weber', likelihood, impact,
+    residualLikelihood: null, residualImpact: null, treatment: null, reviewOn: '2027-06-01',
+    closedAt: null, closedReason: null, confirmation: null, ...overrides,
+  };
+}
+
+const criteria = (acceptanceThreshold: number): RiskCriteria => ({
+  acceptanceThreshold,
+  likelihoodLevels: ['Rare', 'Unlikely', 'Possible', 'Likely', 'Almost certain'],
+  impactLevels: ['Negligible', 'Minor', 'Moderate', 'Major', 'Severe'],
+  saved: true,
+});
 
 function document(title: string, overrides: Partial<IsmsDocument> = {}): IsmsDocument {
   return {
@@ -108,5 +129,160 @@ describe('shaping records for a draft', () => {
     expect(shapeRecords({}, { organizationName: '', members: [] })).toEqual(emptyRecords());
     expect(sitesOf(emptyRecords())).toEqual([]);
     expect(assetCountsOf(emptyRecords())).toEqual([]);
+  });
+});
+
+describe('risks in a draft', () => {
+  it('bands each score with riskBand(), at every limit', () => {
+    const scores = [
+      ['R-01', 2, 2],
+      ['R-02', 1, 5],
+      ['R-03', 3, 3],
+      ['R-04', 2, 5],
+      ['R-05', 4, 4],
+      ['R-06', 4, 5],
+    ] as const;
+    const { risks } = shapeRecords(
+      { risks: scores.map(([ref, likelihood, impact]) => risk(ref, likelihood, impact)), riskCriteria: criteria(8) },
+      app,
+    );
+    expect(risks.map(({ score, band }) => [score, band])).toEqual([
+      [4, 'low'],
+      [5, 'medium'],
+      [9, 'medium'],
+      [10, 'high'],
+      [16, 'high'],
+      [20, 'critical'],
+    ]);
+  });
+
+  it('counts a risk above the threshold by its rating after treatment, and not at the threshold', () => {
+    const { risks } = shapeRecords(
+      {
+        risks: [
+          risk('R-01', 3, 3),
+          risk('R-02', 2, 5),
+          risk('R-03', 4, 4, { treatment: 'mitigate', residualLikelihood: 3, residualImpact: 2 }),
+        ],
+        riskCriteria: criteria(9),
+      },
+      app,
+    );
+    expect(risks.map(({ ref, aboveThreshold }) => [ref, aboveThreshold])).toEqual([
+      ['R-01', false],
+      ['R-02', true],
+      ['R-03', false],
+    ]);
+    expect(risks[2]).toMatchObject({ residualScore: 6, residualBand: 'medium', treatment: 'mitigate' });
+  });
+
+  it('keeps open risks only, sorted by ref, with whether they are confirmed', () => {
+    const { risks } = shapeRecords(
+      {
+        risks: [
+          risk('R-10', 1, 1, { confirmation: { by: 'Anna Weber', at: '2026-11-01' } }),
+          risk('R-2', 1, 1),
+          risk('R-03', 1, 1, { closedAt: '2026-10-01' }),
+        ],
+        riskCriteria: criteria(8),
+      },
+      app,
+    );
+    expect(risks.map(({ ref, confirmed }) => [ref, confirmed])).toEqual([
+      ['R-2', false],
+      ['R-10', true],
+    ]);
+  });
+
+  it('copies the risk criteria, or has none when they weren’t loaded', () => {
+    expect(shapeRecords({ riskCriteria: criteria(12) }, app).riskCriteria).toEqual(criteria(12));
+    expect(shapeRecords({}, app).riskCriteria).toBeNull();
+  });
+});
+
+describe('owners in a draft', () => {
+  const records = shapeRecords(
+    {
+      risks: [risk('R-01', 2, 2, { ownerId: 'm2' })],
+      riskCriteria: criteria(8),
+      assets: [
+        asset('CRM', { ownerId: 'm1', technicalOwnerId: 'm2' }),
+        asset('Laptops', { technicalOwnerId: 'm2' }),
+      ],
+      soa: [{ ...soaEntry('A.5.1', true), ownerId: 'm1' }],
+      suppliers: [supplier('S-01', 'AWS', { ownerId: 'm2' }), supplier('S-02', 'Lexware')],
+    },
+    { ...app, members: [...app.members, { id: 'm3', name: 'Clara Vogel', role: 'reviewer' }] },
+  );
+
+  it('gathers what each Member owns, leaving out Members who own nothing', () => {
+    expect(ownershipOf(records)).toEqual([
+      {
+        member: { id: 'm1', name: 'Anna Weber', role: 'administrator' },
+        risks: [],
+        assets: ['CRM'],
+        technicalAssets: [],
+        controls: ['A.5.1'],
+        suppliers: [],
+      },
+      {
+        member: { id: 'm2', name: 'Ben Krause', role: 'editor' },
+        risks: ['R-01'],
+        assets: [],
+        technicalAssets: ['CRM', 'Laptops'],
+        controls: [],
+        suppliers: ['AWS'],
+      },
+    ]);
+  });
+
+  it('names the assets and Suppliers nobody owns', () => {
+    expect(unownedOf(records)).toEqual({ assets: ['Laptops'], suppliers: ['Lexware'] });
+  });
+
+  it('groups the Members by Role, in the order of the Roles', () => {
+    expect(membersByRole(records).map(({ role, members }) => [role, members.map((m) => m.name)])).toEqual([
+      ['administrator', ['Anna Weber']],
+      ['editor', ['Ben Krause']],
+      ['reviewer', ['Clara Vogel']],
+    ]);
+  });
+});
+
+describe('a Document of a kind', () => {
+  it('is the one in force, or else the first by title, and never a withdrawn one', () => {
+    const records = shapeRecords(
+      {
+        documents: [
+          document('B policy', { kind: 'information_security_policy' }),
+          document('A policy', { kind: 'information_security_policy', withdrawnAt: '2026-01-01', versionInForce: 1 }),
+          document('C policy', { kind: 'information_security_policy', versionInForce: 2 }),
+          document('Scope'),
+        ],
+      },
+      app,
+    );
+    expect(documentOf(records, 'information_security_policy')?.title).toBe('C policy');
+    const withoutInForce = { ...records, documents: records.documents.filter((d) => d.title !== 'C policy') };
+    expect(documentOf(withoutInForce, 'information_security_policy')?.title).toBe('B policy');
+    expect(documentOf(records, 'objectives')).toBeUndefined();
+  });
+});
+
+describe('Nonconformities in a draft', () => {
+  const nonconformity = (ref: string, closedAt: string | null): Nonconformity => ({
+    ref, title: `Finding ${ref}`, foundIn: 'Internal audit 2026', foundOn: '2026-10-01', ownerId: 'm1',
+    ownerName: 'Anna Weber', openTasks: 0, closedAt, closedBy: null, closedReason: null, state: 'Open',
+  });
+
+  it('keeps the open ones, sorted by ref', () => {
+    const { nonconformities } = shapeRecords(
+      { nonconformities: [nonconformity('NC-010', null), nonconformity('NC-002', null), nonconformity('NC-003', '2026-11-01')] },
+      app,
+    );
+    expect(nonconformities).toEqual([
+      { ref: 'NC-002', title: 'Finding NC-002' },
+      { ref: 'NC-010', title: 'Finding NC-010' },
+    ]);
   });
 });
