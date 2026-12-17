@@ -10,7 +10,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { todayIso } from '@/lib/dates';
 import { writeDraft } from '@/lib/drafts';
 import { prefilledAnswers } from '@/lib/drafts/answers';
-import { shapeRecords } from '@/lib/drafts/records';
+import { neededRecords, shapeRecords } from '@/lib/drafts/records';
 import { LANGUAGES, type Answer, type DraftRecords, type DraftTemplate, type Language } from '@/lib/drafts/types';
 import { useAppData } from '@/lib/members';
 import type { draftRecordsLoader } from '@/routes/draft-records';
@@ -49,9 +49,9 @@ export function useDraftRecords(template: DraftTemplate): { records: DraftRecord
   const records = useMemo(
     () =>
       data && 'records' in data
-        ? shapeRecords(data.records, { organizationName: me.organizationName, members })
+        ? neededRecords(shapeRecords(data.records, { organizationName: me.organizationName, members }), template.needs)
         : null,
-    [data, me.organizationName, members],
+    [data, me.organizationName, members, template.needs],
   );
   return { records, error: data && 'error' in data ? data.error : undefined };
 }
@@ -81,22 +81,34 @@ export function DraftDialog({ template, replacing, onFill, onClose }: DraftDialo
           }}
         />
       ) : (
-        <>
-          <FormDialogBody>
-            {error ? (
-              <FormError message={error} />
-            ) : (
-              <p className="text-muted-foreground">Loading your records…</p>
-            )}
-          </FormDialogBody>
-          <FormDialogFooter>
-            <Button type="button" disabled>
-              Fill in
-            </Button>
-          </FormDialogFooter>
-        </>
+        <RecordsLoading error={error} action="Fill in" />
       )}
     </FormDialog>
+  );
+}
+
+/** A draft dialog while its records load, or why they couldn't be. */
+export function RecordsLoading({ error, action }: { error?: string; action: string }) {
+  return (
+    <>
+      <FormDialogBody>
+        {error ? <FormError message={error} /> : <p className="text-muted-foreground">Loading your records…</p>}
+      </FormDialogBody>
+      <FormDialogFooter>
+        <Button type="button" disabled>
+          {action}
+        </Button>
+      </FormDialogFooter>
+    </>
+  );
+}
+
+/** Before the draft, so it is read before Fill in, however long the dialog. */
+export function ReplaceWarning() {
+  return (
+    <p className="rounded-md bg-warning-subtle px-3 py-2 text-warning-foreground">
+      Fill in replaces the text in Content. Nothing is saved until you save the Document.
+    </p>
   );
 }
 
@@ -124,9 +136,12 @@ function Questionnaire({ template, records, replacing, onFill }: QuestionnairePr
   return (
     <form className="contents" onSubmit={fill}>
       <FormDialogBody>
+        {replacing && <ReplaceWarning />}
         <Field label="Language of the draft" htmlFor="draft-language">
           <NativeSelect
             id="draft-language"
+            // The records arrive after the dialog opened, so focus would be left on nothing.
+            autoFocus
             value={language}
             onChange={(event) => setLanguage(event.target.value as Language)}
           >
@@ -146,11 +161,6 @@ function Questionnaire({ template, records, replacing, onFill }: QuestionnairePr
             members={records.members}
           />
         ))}
-        {replacing && (
-          <p className="rounded-md bg-warning-subtle px-3 py-2 text-warning-foreground">
-            Fill in replaces the text in Content. Nothing is saved until you save the Document.
-          </p>
-        )}
       </FormDialogBody>
       <FormDialogFooter>
         <Button type="submit">Fill in</Button>

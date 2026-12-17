@@ -1,5 +1,5 @@
 import { lines, text } from '../answers';
-import { bullets, compose, date, heading, suggestion } from '../format';
+import { bulletsOrGap, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { documentOf } from '../records';
 import { de } from '../terms';
@@ -18,7 +18,7 @@ const wording = {
     policy: 'The policy',
     policyText: (title: string, version: number, confirmedOn: string | null) =>
       `The information security policy in force is “${title}”, version ${version}${confirmedOn ? `, confirmed on ${confirmedOn}` : ''}.`,
-    policyMissing: 'the information security policy in force: it has no confirmed version yet',
+    policyMissing: 'the information security policy in force',
     learning: 'Staff learn the policy as follows:',
     learningMissing: 'how staff learn the policy',
     sessions: 'Awareness sessions',
@@ -43,7 +43,7 @@ const wording = {
     policy: `Die ${de.policyShort}`,
     policyText: (title: string, version: number, confirmedOn: string | null) =>
       `In Kraft ist die ${de.policy} „${title}“, Version ${version}${confirmedOn ? `, bestätigt am ${confirmedOn}` : ''}.`,
-    policyMissing: `die geltende ${de.policy}: sie hat noch keine bestätigte Version`,
+    policyMissing: `die geltende ${de.policy}`,
     learning: `So lernen alle, die für die ${de.organization} arbeiten, die ${de.policyShort} kennen:`,
     learningMissing: `wie die ${de.policyShort} bekannt gemacht wird`,
     sessions: de.awareness,
@@ -90,7 +90,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
       `${w.attendance}: ${text(answers, 'attendance') ?? gap(w.attendanceMissing)}`,
       '',
       w.topics,
-      ...(topics.length ? bullets(topics) : [gap(w.topicsMissing)]),
+      ...bulletsOrGap(topics, w.topicsMissing),
     ],
     [
       heading(4, w.who),

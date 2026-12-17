@@ -37,7 +37,8 @@ export interface Claude {
 
 export function createClaude(config: ClaudeConfig): Claude {
   return {
-    client: new Anthropic({ apiKey: config.apiKey, baseURL: config.baseURL }),
+    // Off, whatever ANTHROPIC_LOG says: the SDK's debug lines hold the requests, records and all.
+    client: new Anthropic({ apiKey: config.apiKey, baseURL: config.baseURL, logLevel: 'off' }),
     model: config.model,
   };
 }

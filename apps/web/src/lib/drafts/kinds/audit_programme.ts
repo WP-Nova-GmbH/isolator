@@ -115,9 +115,12 @@ function write(language: Language, { records, answers, today }: DraftInput): str
             { id: 'auditor', label: w.auditorLabel, missing: w.auditorMissing, show: (id) => memberName(records, id) },
           ])
         : [gap(w.plannedMissing)]),
-      ...(open.length ? [w.areas, ...bullets(open.map((nonconformity) => `${nonconformity.ref} ${nonconformity.title}`))] : []),
+      ...(open.length
+        ? ['', w.areas, ...bullets(open.map((nonconformity) => `${nonconformity.ref} ${nonconformity.title}`))]
+        : []),
       ...(records.members.length
         ? [
+            '',
             w.auditors(day(today)),
             ...bullets(records.members.map((member) => `${member.name}, ${roleLabels[member.role]}`)),
           ]

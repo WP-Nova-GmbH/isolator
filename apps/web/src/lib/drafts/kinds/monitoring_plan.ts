@@ -109,11 +109,13 @@ const isTracked = (id: string | undefined): id is TrackedId => id !== undefined 
 
 function measureBlock(w: (typeof wording)[Language], language: Language, records: DraftRecords, row: Row) {
   const tracked = isTracked(row.suggested) ? TRACKED[row.suggested] : undefined;
+  // The page is where the suggested measure is read: one the Member changed may be read elsewhere.
+  const source = tracked && (!row.measure || row.measure === tracked.measure.en) ? tracked : undefined;
   const { measure } = suggestedInLanguage(row, SUGGESTED, language);
   const cell = (value: string | undefined, missing: string) => value || gap(missing);
   return [
     `- ${w.measure}: ${cell(measure, w.measureMissing)}`,
-    ...(tracked ? [`  ${w.readIn}: ${w.page(tracked.page)}`] : []),
+    ...(source ? [`  ${w.readIn}: ${w.page(source.page)}`] : []),
     `  ${w.who}: ${cell(memberName(records, row.who), w.whoMissing)}`,
     `  ${w.when}: ${cell(row.when, w.whenMissing)}`,
     `  ${w.analysedBy}: ${cell(row.analysedBy, w.whoMissing)}`,
@@ -139,8 +141,7 @@ function write(language: Language, { records, answers }: DraftInput): string {
 
 export const monitoringPlan: DraftTemplate = {
   kind: 'monitoring_plan',
-  // The scans come with the assets.
-  needs: ['assets'],
+  needs: ['scans'],
   questions: [
     {
       id: 'measures',

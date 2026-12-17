@@ -30,11 +30,14 @@ describe('the awareness records draft', () => {
     expect(draft(awareness, 'de', answers, { documents })).toContain('Version 1, bestätigt am 02.11.2026.');
   });
 
-  it('leaves a gap while the policy has no confirmed version', () => {
+  it('leaves a gap while the policy has no confirmed version, or there is no policy at all', () => {
     const draftOnly = [...records.documents, doc('Information security policy', 'information_security_policy', false)];
-    expect(draft(awareness, 'en', answers, { documents: draftOnly })).toContain(
-      '[[TODO: the information security policy in force: it has no confirmed version yet]]',
-    );
+    for (const overrides of [{ documents: draftOnly }, {}]) {
+      expect(draft(awareness, 'en', answers, overrides)).toContain('2. The policy\n[[TODO: the information security policy in force]]');
+      expect(draft(awareness, 'de', answers, overrides)).toContain(
+        '2. Die Leitlinie\n[[TODO: die geltende Leitlinie zur Informationssicherheit]]',
+      );
+    }
   });
 
   it('writes the session dates as given, without checking them against today', () => {

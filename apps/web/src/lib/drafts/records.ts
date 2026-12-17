@@ -24,6 +24,7 @@ import type {
   DraftSupplier,
   DraftTask,
   DraftTaskState,
+  RecordSource,
 } from './types';
 
 const ASSET_TYPES: readonly AssetType[] = ['information', 'software', 'hardware', 'service', 'people', 'site'];
@@ -221,6 +222,35 @@ export function shapeRecords(loaded: LoadedRecords, app: AppRecords): DraftRecor
       .sort((a, b) => a.reviewedOn.localeCompare(b.reviewedOn) || byText(a.supplier, b.supplier)),
     scans: scansOf(loaded.assets ?? []),
   };
+}
+
+/** What each source puts in the records. The Organization's name and its Members always come. */
+export const LOADS: Readonly<Record<RecordSource, readonly (keyof DraftRecords)[]>> = {
+  assets: ['assets'],
+  suppliers: ['suppliers'],
+  soa: ['soa'],
+  risks: ['risks', 'riskCriteria'],
+  riskAssessments: ['riskAssessments', 'nextRiskAssessment'],
+  nonconformities: ['nonconformities'],
+  incidents: ['incidents'],
+  documents: ['documents'],
+  tasks: ['tasks'],
+  evidence: ['evidence'],
+  supplierReviews: ['supplierReviews', 'suppliers'],
+  scans: ['scans'],
+};
+
+/**
+ * Only the records a kind needs, the rest empty. A request can bring more, such as the Supplier
+ * reviews with the Suppliers or the scans with the assets; what a kind doesn't need is never
+ * written into its draft, nor sent to Claude.
+ */
+export function neededRecords(records: DraftRecords, needs: readonly RecordSource[]): DraftRecords {
+  const kept = new Set<keyof DraftRecords>(['organizationName', 'members', ...needs.flatMap((source) => LOADS[source])]);
+  const empty = shapeRecords({}, { organizationName: records.organizationName, members: [] });
+  return Object.fromEntries(
+    Object.entries(records).map(([key, value]) => [key, kept.has(key as keyof DraftRecords) ? value : empty[key as keyof DraftRecords]]),
+  ) as unknown as DraftRecords;
 }
 
 /** The distinct asset locations, sorted: where the Organization keeps what the ISMS protects. */

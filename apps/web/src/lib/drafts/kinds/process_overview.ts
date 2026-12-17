@@ -1,6 +1,6 @@
 import type { DocumentKind } from '@isolator/document-kinds';
 import { lines, memberName, rows } from '../answers';
-import { bullets, compose, date, heading } from '../format';
+import { bulletsOrGap, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { de } from '../terms';
 import type { ChoiceOption, DraftInput, DraftRecords, DraftTemplate, Language, Row, Wording } from '../types';
@@ -144,7 +144,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   return compose([
     [heading(1, w.purpose), w.purposeText(organization)],
     [heading(2, w.processes), w.processesText(date(language, today)), ...blocks, ...unplacedBlocks],
-    [heading(3, w.business), ...(business.length ? bullets(business) : [gap(w.businessMissing)])],
+    [heading(3, w.business), ...bulletsOrGap(business, w.businessMissing)],
   ]);
 }
 

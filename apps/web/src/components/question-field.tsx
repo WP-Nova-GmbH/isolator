@@ -18,6 +18,7 @@ const asRows = (value: Answer | undefined): readonly Row[] =>
 /** A question of the draft dialog, with the input its type takes and its hint. */
 export function QuestionField({ question, value, onChange, members }: QuestionFieldProps) {
   const id = `draft-${question.id}`;
+  const hintId = question.hint ? `${id}-hint` : undefined;
 
   if (question.type === 'table') {
     return (
@@ -38,6 +39,7 @@ export function QuestionField({ question, value, onChange, members }: QuestionFi
       {question.type === 'yesNo' ? (
         <NativeSelect
           id={id}
+          aria-describedby={hintId}
           value={yesNoValue(typeof value === 'boolean' ? value : null)}
           // Leaving it unanswered stores no answer at all, so the draft keeps a gap.
           onChange={(event) => onChange(yesNoFromForm(event.target.value) ?? '')}
@@ -55,9 +57,14 @@ export function QuestionField({ question, value, onChange, members }: QuestionFi
           value={typeof value === 'string' ? value : ''}
           onChange={onChange}
           members={members}
+          describedBy={hintId}
         />
       )}
-      {question.hint && <p className="text-xs text-muted-foreground">{question.hint}</p>}
+      {question.hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {question.hint}
+        </p>
+      )}
     </Field>
   );
 }

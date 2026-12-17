@@ -89,7 +89,7 @@ const wording = {
     firstNotStarted: `Eine ${de.riskAssessment} findet einmal im Jahr statt, ein Jahr nach der vorigen. Die erste hat noch nicht begonnen.`,
     triggers: `Eine zusätzliche ${de.riskAssessment} findet statt, wenn:`,
     triggersMissing: `was als wesentliche Änderung gilt, die eine zusätzliche ${de.riskAssessment} auslöst`,
-    assessor: (who: string) => `${who} führt die ${de.riskAssessment} durch.`,
+    assessor: (who: string) => `${who} führt die ${de.riskAssessments} durch.`,
     assessorMissing: 'wer',
   },
 };

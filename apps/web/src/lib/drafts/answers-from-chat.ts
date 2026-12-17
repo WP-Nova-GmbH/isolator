@@ -10,9 +10,13 @@ const isDate = (value: string) =>
   !Number.isNaN(Date.parse(value)) &&
   new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 
+/** The draft is laid out line by line, so a line break Claude puts in a one-line answer would break it. */
+const oneLine = (value: string) => value.replace(/\s*\n\s*/g, ' ').trim();
+
+/** A cell, or a question asked like one. Empty when it doesn't fit. */
 function cell(column: Column, value: unknown, records: DraftRecords): string {
   if (typeof value !== 'string') return '';
-  const trimmed = value.trim();
+  const trimmed = column.type === 'longText' ? value.trim() : oneLine(value);
   switch (column.type) {
     case 'choice':
       return column.options.some((option) => option.value === trimmed) ? trimmed : '';
@@ -35,45 +39,40 @@ function suggestionsIn(prefilled: Answer | undefined): Set<string> {
 }
 
 function answer(question: Question, value: unknown, records: DraftRecords, prefilled: Answer | undefined): Answer | undefined {
+  // A list or table Claude gave stays, even empty: the Member said there are none, which must not
+  // bring back what the records prefilled. Null is for a question the chat didn't settle.
   switch (question.type) {
     case 'text':
-    case 'longText': {
-      const trimmed = typeof value === 'string' ? value.trim() : '';
-      return trimmed || undefined;
-    }
+    case 'longText':
     case 'date':
-      return typeof value === 'string' && isDate(value.trim()) ? value.trim() : undefined;
     case 'member':
-      return typeof value === 'string' && records.members.some((member) => member.id === value)
-        ? value
-        : undefined;
     case 'choice':
-      return question.options.find((option) => option.value === value)?.value;
+      return cell(question, value, records) || undefined;
     case 'yesNo':
       return typeof value === 'boolean' ? value : undefined;
-    case 'lines': {
-      const entries = Array.isArray(value)
-        ? value.filter((entry): entry is string => typeof entry === 'string').map((entry) => entry.trim()).filter(Boolean)
-        : [];
-      return entries.length ? entries : undefined;
-    }
+    case 'lines':
+      return Array.isArray(value)
+        ? value
+            .filter((entry): entry is string => typeof entry === 'string')
+            .flatMap((entry) => entry.split('\n'))
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        : undefined;
     case 'table': {
+      if (!Array.isArray(value)) return undefined;
       // A row keeps the suggestion it started from, so its cells left as suggested draft in the
       // Document's language as they would from the questionnaire. Any other `suggested` is dropped.
       const suggestions = suggestionsIn(prefilled);
-      const tableRows: Row[] = Array.isArray(value)
-        ? value
-            .filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null)
-            .flatMap((row) => {
-              const cells = Object.fromEntries(
-                question.columns.map((column) => [column.id, cell(column, row[column.id], records)]),
-              );
-              if (!Object.values(cells).some(Boolean)) return [];
-              const { suggested } = row;
-              return [typeof suggested === 'string' && suggestions.has(suggested) ? { suggested, ...cells } : cells];
-            })
-        : [];
-      return tableRows.length ? tableRows : undefined;
+      return value
+        .filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null)
+        .flatMap((row): Row[] => {
+          const cells = Object.fromEntries(
+            question.columns.map((column) => [column.id, cell(column, row[column.id], records)]),
+          );
+          if (!Object.values(cells).some(Boolean)) return [];
+          const { suggested } = row;
+          return [typeof suggested === 'string' && suggestions.has(suggested) ? { suggested, ...cells } : cells];
+        });
     }
   }
 }

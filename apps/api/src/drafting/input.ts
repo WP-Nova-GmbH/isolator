@@ -65,13 +65,9 @@ export const chatInput = z.object({
   ),
 });
 
-export type ChatInput = z.output<typeof chatInput>;
-
 /** Finish may come after any reply, or before the briefing has arrived. */
 export const answersInput = z.object({
   ...context,
   language: z.enum(['en', 'de'], 'Choose English or German for the draft.'),
   messages: conversation,
 });
-
-export type AnswersInput = z.output<typeof answersInput>;

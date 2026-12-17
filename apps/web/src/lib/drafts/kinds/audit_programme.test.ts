@@ -57,6 +57,19 @@ describe('the internal audit programme draft', () => {
     );
   });
 
+  it('sets the suggested areas and auditors apart from the planned audits', () => {
+    expect(draft(auditProgramme, 'en', answers)).toContain(
+      [
+        '  Auditor: Anna Weber',
+        '',
+        'Suggestion, keep or delete: these open Nonconformities as areas to look at:',
+        '- NC-001 Backups not tested since spring',
+        '',
+        'Members in Isolator who could audit, as of 2026-12-16:',
+      ].join('\n'),
+    );
+  });
+
   it('marks what is not answered: the planned audits as one gap', () => {
     const content = draft(auditProgramme, 'en', {}, { documents: [] });
     expect(content).toContain('[[TODO: the title of the scope Document]]');

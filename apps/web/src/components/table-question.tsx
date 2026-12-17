@@ -29,9 +29,13 @@ export function TableQuestion({ id, label, hint, columns, rows, onChange, member
   const remove = (index: number) => onChange(shown.filter((_, at) => at !== index));
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
+    <fieldset className="flex min-w-0 flex-col gap-2" aria-describedby={hint ? `${id}-hint` : undefined}>
       <legend className="mb-1.5 text-sm font-medium">{label}</legend>
-      {hint && <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p id={`${id}-hint`} className="-mt-1 text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         {shown.map((row, index) => (
           <div

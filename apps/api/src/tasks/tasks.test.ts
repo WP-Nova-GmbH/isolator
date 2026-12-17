@@ -123,6 +123,19 @@ describe('proposed Tasks', () => {
     await tasks.create(org.owner, proposal(org.ref));
     await expect(risks.close(org.owner, org.ref, 'Gone')).rejects.toThrow('open Task');
   });
+
+  it('need an owner and a due date to commit, from your own Members', async () => {
+    const org = await withRisk();
+    const other = await withRisk();
+    const { id } = await tasks.create(org.owner, proposal(org.ref));
+    expect(commitmentInput.safeParse({ ownerId: org.owner.id }).success).toBe(false);
+    await expect(
+      tasks.commit(org.owner, id, { ownerId: other.owner.id, dueOn: '2099-03-01' }),
+    ).rejects.toThrow('Choose an owner');
+    await expect(
+      tasks.commit(other.owner, id, { ownerId: other.owner.id, dueOn: '2099-03-01' }),
+    ).rejects.toThrow('does not exist');
+  });
 });
 
 describe('the Tasks list', () => {
@@ -143,19 +156,6 @@ describe('the Tasks list', () => {
     expect(Date.parse(doneAt)).toBeGreaterThanOrEqual(before);
     expect(listed.get(open.id)!.doneAt).toBeNull();
     expect(listed.get(cancelled.id)!.doneAt).toBeNull();
-  });
-
-  it('need an owner and a due date to commit, from your own Members', async () => {
-    const org = await withRisk();
-    const other = await withRisk();
-    const { id } = await tasks.create(org.owner, proposal(org.ref));
-    expect(commitmentInput.safeParse({ ownerId: org.owner.id }).success).toBe(false);
-    await expect(
-      tasks.commit(org.owner, id, { ownerId: other.owner.id, dueOn: '2099-03-01' }),
-    ).rejects.toThrow('Choose an owner');
-    await expect(
-      tasks.commit(other.owner, id, { ownerId: other.owner.id, dueOn: '2099-03-01' }),
-    ).rejects.toThrow('does not exist');
   });
 });
 

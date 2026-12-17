@@ -13,6 +13,7 @@ import {
   documentOf,
   documentsByDate,
   membersByRole,
+  neededRecords,
   ownedKinds,
   ownershipOf,
   personalDataSuppliersOf,
@@ -20,7 +21,7 @@ import {
   sitesOf,
   unownedOf,
 } from './records';
-import { emptyRecords } from './kinds/fixture';
+import { emptyRecords, records as fixture } from './kinds/fixture';
 
 const app = {
   organizationName: ' Acme GmbH ',
@@ -404,6 +405,28 @@ describe('Supplier reviews in a draft', () => {
       { supplier: 'AWS', reviewedOn: '2026-09-15', outcome: 'concerns' },
     ]);
     expect(records.suppliers.map((supplier) => supplier.name)).toEqual(['AWS', 'Personio']);
+  });
+});
+
+describe('the records a kind needs', () => {
+  it('keep only what its needs load: no reviews with the Suppliers, no scans with the assets', () => {
+    // What Scope gets, and the chat sends to Claude: the Suppliers' requests bring their reviews too.
+    const scope = neededRecords(fixture, ['assets', 'suppliers']);
+    expect(scope.organizationName).toBe(fixture.organizationName);
+    expect(scope.members).toEqual(fixture.members);
+    expect(scope.assets).toEqual(fixture.assets);
+    expect(scope.suppliers).toEqual(fixture.suppliers);
+    expect(fixture.supplierReviews.length).toBeGreaterThan(0);
+    expect(fixture.scans.length).toBeGreaterThan(0);
+    expect(scope).toMatchObject({ supplierReviews: [], scans: [], evidence: [], risks: [], riskCriteria: null });
+  });
+
+  it('bring the Suppliers with their reviews, and the scans when asked', () => {
+    const report = neededRecords(fixture, ['supplierReviews', 'scans']);
+    expect(report.supplierReviews).toEqual(fixture.supplierReviews);
+    expect(report.suppliers).toEqual(fixture.suppliers);
+    expect(report.scans).toEqual(fixture.scans);
+    expect(report.assets).toEqual([]);
   });
 });
 

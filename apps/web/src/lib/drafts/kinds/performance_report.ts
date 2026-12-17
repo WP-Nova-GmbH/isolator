@@ -2,7 +2,7 @@ import { text } from '../answers';
 import { asOfTodayLines, countedLines } from '../figures';
 import { compose, date, heading } from '../format';
 import { gap } from '../gaps';
-import { defaultPeriod, periodFigures, type Period } from '../period';
+import { defaultPeriod, periodFigures, periodOf } from '../period';
 import { de } from '../terms';
 import type { DraftInput, DraftTemplate, Language } from '../types';
 
@@ -39,7 +39,7 @@ const wording = {
     toMissing: 'bis wann',
     basis: 'Grundlage',
     basisText: (today: string) =>
-      `Erstellt am ${today}. Die Zahlen unter 3 sind für den ${de.reportingPeriod} gezählt, nach den Daten der Aufzeichnungen. Für die Zahlen unter 4 führt Isolator keinen Verlauf; sie geben den Stand vom ${today} wieder.`,
+      `Erstellt am ${today}. Die Zahlen unter 3 sind für den ${de.reportingPeriod} gezählt, nach den Datumsangaben der Aufzeichnungen. Für die Zahlen unter 4 führt Isolator keinen Verlauf; sie geben den Stand vom ${today} wieder.`,
     counted: `Im ${de.reportingPeriod}`,
     periodMissing: `der ${de.reportingPeriod}, für den gezählt wird`,
     periodReversed: 'ein Zeitraum, der vor seinem Ende beginnt',
@@ -55,7 +55,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const organization = records.organizationName || gap(w.organizationMissing);
   const from = text(answers, 'from');
   const to = text(answers, 'to');
-  const period: Period | undefined = from && to && from <= to ? { from, to } : undefined;
+  const period = periodOf(answers);
   const figures = periodFigures(records, period ?? { from: today, to: today }, today);
   const conclusion = text(answers, 'conclusion');
 
@@ -87,8 +87,7 @@ export const performanceReport: DraftTemplate = {
     'supplierReviews',
     'evidence',
     'soa',
-    // The scans come with the assets.
-    'assets',
+    'scans',
   ],
   questions: [
     {

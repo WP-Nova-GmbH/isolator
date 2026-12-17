@@ -17,22 +17,24 @@ interface InputProps {
   members: readonly QuestionMember[];
   /** Names an input that has no visible label of its own, such as a table cell. */
   label?: string;
+  /** The id of the hint that explains it. */
+  describedBy?: string;
 }
 
 /** One value: the input a question or a table column of this type takes. */
-export function AnswerInput({ id, type, options = [], value, onChange, members, label }: InputProps) {
+export function AnswerInput({ id, type, options = [], value, onChange, members, label, describedBy }: InputProps) {
   switch (type) {
     case 'longText':
       return (
-        <Textarea id={id} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+        <Textarea id={id} aria-label={label} aria-describedby={describedBy} value={value} onChange={(event) => onChange(event.target.value)} />
       );
     case 'date':
       return (
-        <Input id={id} aria-label={label} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+        <Input id={id} aria-label={label} aria-describedby={describedBy} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
       );
     case 'member':
       return (
-        <NativeSelect id={id} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        <NativeSelect id={id} aria-label={label} aria-describedby={describedBy} value={value} onChange={(event) => onChange(event.target.value)}>
           <option value="">Not answered</option>
           {members.map((member) => (
             <option key={member.id} value={member.id}>
@@ -43,7 +45,7 @@ export function AnswerInput({ id, type, options = [], value, onChange, members, 
       );
     case 'choice':
       return (
-        <NativeSelect id={id} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        <NativeSelect id={id} aria-label={label} aria-describedby={describedBy} value={value} onChange={(event) => onChange(event.target.value)}>
           <option value="">Not answered</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -54,7 +56,7 @@ export function AnswerInput({ id, type, options = [], value, onChange, members, 
       );
     case 'text':
       return (
-        <Input id={id} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+        <Input id={id} aria-label={label} aria-describedby={describedBy} value={value} onChange={(event) => onChange(event.target.value)} />
       );
   }
 }

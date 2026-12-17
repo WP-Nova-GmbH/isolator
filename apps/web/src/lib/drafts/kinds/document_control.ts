@@ -1,5 +1,5 @@
 import { lines, rows } from '../answers';
-import { blocks, bullets, compose, date, heading } from '../format';
+import { blocks, bullets, bulletsOrGap, compose, date, heading } from '../format';
 import { gap } from '../gaps';
 import { roleRightsLines } from '../options';
 import { membersByRole } from '../records';
@@ -119,7 +119,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
           ])
         : [gap(w.retentionMissing)]),
     ],
-    [heading(6, w.outside), ...(outside.length ? bullets(outside) : [gap(w.outsideMissing)])],
+    [heading(6, w.outside), ...bulletsOrGap(outside, w.outsideMissing)],
   ]);
 }
 

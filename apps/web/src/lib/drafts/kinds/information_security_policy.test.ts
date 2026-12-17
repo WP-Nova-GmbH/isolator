@@ -47,6 +47,15 @@ describe('the information security policy draft', () => {
     expect(draft(informationSecurityPolicy, 'de', answers, { documents })).toContain('Diese Leitlinie wird jährlich überprüft');
   });
 
+  it('lists who outside receives the policy so that “None” reads as an answer', () => {
+    expect(draft(informationSecurityPolicy, 'en', { ...answers, recipients: 'None' }, { documents })).toContain(
+      'Other interested parties that receive the policy:\n- None',
+    );
+    expect(draft(informationSecurityPolicy, 'de', { ...answers, recipients: 'Keine' }, { documents })).toContain(
+      'Weitere interessierte Parteien, die die Leitlinie erhalten:\n- Keine',
+    );
+  });
+
   it('marks the scope and objectives Documents when there are none', () => {
     const content = draft(informationSecurityPolicy, 'en', answers, { documents: [] });
     expect(content).toContain('[[TODO: the title of the scope Document]]');

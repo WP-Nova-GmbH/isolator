@@ -693,7 +693,7 @@ Every kind task (3, 8–11, 14–20, 22–26, 30–35) has the same definition o
 **Description:** `period.ts` decides what falls inside a period and what is taken as of today, for the performance report and the management review.
 
 **Acceptance criteria:**
-- [ ] `defaultPeriod(today)` runs 12 months back, from the same day a year ago through today.
+- [ ] `defaultPeriod(today)` runs 12 months back, from the day after the same day a year ago through today, so yearly reports never count a day twice.
 - [ ] `inPeriod(date, period)` includes both ends.
 - [ ] `periodFigures(records, period, today)` returns two groups.
   - Counted for the period:

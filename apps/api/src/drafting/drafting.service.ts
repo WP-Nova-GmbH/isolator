@@ -28,6 +28,7 @@ const FALLBACK: Pick<BetaMessageStreamParams, 'betas' | 'fallbacks'> = {
 };
 
 const REFUSED = 'Claude couldn’t answer that. Put it another way, or use Draft from records.';
+const CUT_OFF = 'Claude’s reply was cut off. Try again.';
 const NO_ANSWERS = 'Claude couldn’t give the answers this time. Try Finish again, or use Draft from records.';
 
 /** Only the kind of a failure: its message can quote what Claude wrote, which is never logged. */
@@ -84,8 +85,11 @@ export class DraftingService {
           yield { type: 'text', text: event.delta.text };
         }
       }
-      const message = await stream.finalMessage();
-      yield message.stop_reason === 'refusal' ? { type: 'error', message: REFUSED } : { type: 'done' };
+      const { stop_reason } = await stream.finalMessage();
+      if (stop_reason === 'refusal') yield { type: 'error', message: REFUSED };
+      // A reply that ran out of room isn't a whole turn to answer.
+      else if (stop_reason === 'max_tokens') yield { type: 'error', message: CUT_OFF };
+      else yield { type: 'done' };
     } catch (error) {
       // The Member closed the chat: nobody is left to tell.
       if (signal.aborted) return;
@@ -97,7 +101,7 @@ export class DraftingService {
    * The answers the finished conversation settled, in the shape of the kind's questions. The
    * browser checks them against the records before the template writes the draft.
    */
-  async answers(kindId: string, body: unknown): Promise<{ answers: Record<string, unknown> }> {
+  async answers(kindId: string, body: unknown, signal?: AbortSignal): Promise<{ answers: Record<string, unknown> }> {
     const claude = this.requireClaude();
     const kind = this.kindOf(kindId);
     const input = parseBody(answersInput, body);
@@ -110,8 +114,10 @@ export class DraftingService {
         output_config: { effort: 'medium', format: betaZodOutputFormat(answersSchema(input.questions, input.answers)) },
         system: answersInstructions({ kind, ...input }, input.language),
         messages: [{ role: 'user', content: transcript(input.messages) }],
-      });
+      }, { signal });
     } catch (error) {
+      // The Member closed the chat: nobody is left to tell.
+      if (signal?.aborted) throw new BadGatewayException(NO_ANSWERS);
       // Answers cut off or refused partway aren't the JSON asked for, so the SDK can't parse them.
       if (!(error instanceof Anthropic.APIError)) {
         this.logger.warn(`Claude's answers couldn't be read: ${nameOf(error)}`);
@@ -142,8 +148,9 @@ export class DraftingService {
       this.logger.error(`Asking Claude failed: ${nameOf(error)}`);
       return 'Something went wrong while asking Claude. Try again, or use Draft from records.';
     }
+    // An error partway through a reply comes as an event in the stream, with a type but no status.
     this.logger.warn(
-      `Claude refused a drafting request: ${error.status ?? 'no connection'}${error.requestID ? ` (request ${error.requestID})` : ''}`,
+      `Claude refused a drafting request: ${error.status ?? error.type ?? 'no connection'}${error.requestID ? ` (request ${error.requestID})` : ''}`,
     );
     if (error instanceof Anthropic.APIConnectionError) {
       return 'Claude can’t be reached from this install right now. Try again later.';
@@ -154,10 +161,10 @@ export class DraftingService {
     if (error instanceof Anthropic.NotFoundError) {
       return 'Claude doesn’t know the model or address this install is set to. Whoever runs the install needs to check ANTHROPIC_MODEL and ANTHROPIC_BASE_URL.';
     }
-    if (error instanceof Anthropic.RateLimitError) {
+    if (error instanceof Anthropic.RateLimitError || error.type === 'rate_limit_error') {
       return 'Claude is busy for this install right now. Try again in a minute.';
     }
-    if (error instanceof Anthropic.InternalServerError) {
+    if (error instanceof Anthropic.InternalServerError || error.type === 'overloaded_error' || error.type === 'api_error') {
       return 'Claude is overloaded right now. Try again in a minute.';
     }
     return 'Claude couldn’t take this request. Start the chat again, or use Draft from records.';

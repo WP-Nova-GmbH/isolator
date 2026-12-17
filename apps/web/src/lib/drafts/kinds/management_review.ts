@@ -2,7 +2,7 @@ import { lines, text } from '../answers';
 import { asOfTodayLines, countedLines, nonconformityLines, taskState } from '../figures';
 import { bullets, compose, date, heading } from '../format';
 import { gap } from '../gaps';
-import { defaultPeriod, periodFigures, type Period } from '../period';
+import { defaultPeriod, periodFigures, periodOf } from '../period';
 import { documentOf, documentsByDate } from '../records';
 import { de } from '../terms';
 import type { DraftDocument, DraftInput, DraftTemplate, Language } from '../types';
@@ -25,6 +25,8 @@ const wording = {
     periodLabel: 'Period reviewed',
     periodText: (from: string, to: string) => `${from} to ${to}`,
     periodMissing: 'the period reviewed',
+    fromMissing: 'the start of the period',
+    toMissing: 'the end of the period',
     periodReversed: 'a period that starts before it ends',
     participantsLabel: 'Participants',
     participantsMissing: 'who took part',
@@ -77,6 +79,8 @@ const wording = {
     periodLabel: 'Bewerteter Zeitraum',
     periodText: (from: string, to: string) => `${from} bis ${to}`,
     periodMissing: 'der bewertete Zeitraum',
+    fromMissing: 'Beginn des Zeitraums',
+    toMissing: 'Ende des Zeitraums',
     periodReversed: 'ein Zeitraum, der vor seinem Ende beginnt',
     participantsLabel: 'Teilnehmende',
     participantsMissing: 'wer teilgenommen hat',
@@ -128,6 +132,13 @@ function datedOf(w: Words, language: Language, document: DraftDocument): string 
   return '';
 }
 
+/** The period reviewed as given: an end left out is a gap, and so is a period that ends before it starts. */
+function periodReviewed(w: Words, day: (iso: string) => string, from?: string, to?: string): string {
+  if (!from && !to) return gap(w.periodMissing);
+  if (from && to && from > to) return gap(w.periodReversed);
+  return w.periodText(from ? day(from) : gap(w.fromMissing), to ? day(to) : gap(w.toMissing));
+}
+
 function write(language: Language, { records, answers, today }: DraftInput): string {
   const w = wording[language];
   const day = (iso: string) => date(language, iso);
@@ -135,8 +146,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
   const when = text(answers, 'date');
   const from = text(answers, 'from');
   const to = text(answers, 'to');
-  const period: Period | undefined = from && to && from <= to ? { from, to } : undefined;
-  const periodGap = gap(from && to ? w.periodReversed : w.periodMissing);
+  const period = periodOf(answers);
   const figures = periodFigures(records, period ?? { from: today, to: today }, today);
   const participants = lines(answers, 'participants');
   const previous = documentsByDate(records, 'management_review').find((document) => document.versionInForce !== null);
@@ -159,7 +169,7 @@ function write(language: Language, { records, answers, today }: DraftInput): str
     [
       heading(2, w.review),
       `- ${w.dateLabel}: ${when ? day(when) : gap(w.dateMissing)}`,
-      `- ${w.periodLabel}: ${period ? w.periodText(day(period.from), day(period.to)) : periodGap}`,
+      `- ${w.periodLabel}: ${periodReviewed(w, day, from, to)}`,
       ...(participants.length
         ? [`- ${w.participantsLabel}:`, ...participants.map((participant) => `  - ${participant}`)]
         : [`- ${w.participantsLabel}: ${gap(w.participantsMissing)}`]),
@@ -175,7 +185,10 @@ function write(language: Language, { records, answers, today }: DraftInput): str
       `${w.contextLabel}: ${text(answers, 'contextChanges') ?? gap(w.contextMissing)}`,
       `${w.feedbackLabel}: ${text(answers, 'feedback') ?? gap(w.feedbackMissing)}`,
     ],
-    [heading(5, w.counted), ...(period ? countedLines(language, figures) : [periodGap])],
+    [
+      heading(5, w.counted),
+      ...(period ? countedLines(language, figures) : [gap(from && to ? w.periodReversed : w.periodMissing)]),
+    ],
     [heading(6, w.asOf(day(today))), ...asOfTodayLines(language, records, figures)],
     [
       heading(7, w.nonconformities),
@@ -227,8 +240,7 @@ export const managementReview: DraftTemplate = {
     'supplierReviews',
     'evidence',
     'soa',
-    // The scans come with the assets.
-    'assets',
+    'scans',
     'documents',
   ],
   questions: [

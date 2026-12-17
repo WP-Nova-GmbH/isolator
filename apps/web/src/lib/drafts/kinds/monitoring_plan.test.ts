@@ -50,7 +50,18 @@ describe('the monitoring plan draft', () => {
     const changed = filled.map((row, index) => (index === 1 ? { ...row, measure: 'Tasks past their date' } : row));
     const content = draft(monitoringPlan, 'de', { measures: changed });
     expect(content).toContain('- Messgröße: Risiken über der Akzeptanzschwelle\n  Quelle: Isolator, Seite „Risks“');
-    expect(content).toContain('- Messgröße: Tasks past their date\n  Quelle: Isolator, Seite „Tasks“');
+    expect(content).toContain('- Messgröße: Tasks past their date\n  Wer misst: Anna Weber');
+  });
+
+  it('names the page in Isolator only while the suggested measure is kept', () => {
+    const changed = filled.map((row, index) => (index === 1 ? { ...row, measure: 'Phishing test click rate' } : row));
+    const content = draft(monitoringPlan, 'en', { measures: changed });
+    expect(content).toContain('- Measure: Phishing test click rate\n  Who measures: Anna Weber');
+    expect(content).not.toContain('the “Tasks” page');
+    expect(content).toContain('- Measure: Risks above the acceptance threshold\n  Read in: Isolator, the “Risks” page');
+    expect(draft(monitoringPlan, 'de', { measures: filled })).toContain(
+      '- Messgröße: Überfällige Aufgaben\n  Quelle: Isolator, Seite „Tasks“',
+    );
   });
 
   it('leaves out a suggested row the Member emptied, and marks a measure they cleared', () => {

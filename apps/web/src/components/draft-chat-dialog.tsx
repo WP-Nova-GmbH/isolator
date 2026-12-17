@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useDraftRecords, type Draft } from '@/components/draft-dialog';
+import { RecordsLoading, ReplaceWarning, useDraftRecords, type Draft } from '@/components/draft-dialog';
 import { Field } from '@/components/field';
 import { FormDialog, FormDialogBody, FormDialogFooter } from '@/components/form-dialog';
 import { FormError } from '@/components/form-error';
@@ -21,7 +21,7 @@ import { todayIso } from '@/lib/dates';
 import { writeDraft } from '@/lib/drafts';
 import { prefilledAnswers } from '@/lib/drafts/answers';
 import { answersFromChat } from '@/lib/drafts/answers-from-chat';
-import { chatAnswers, ChatError, chatReply, type ChatMessage } from '@/lib/drafts/chat';
+import { afterFailedReply, chatAnswers, ChatError, chatReply, type ChatMessage } from '@/lib/drafts/chat';
 import { LANGUAGES, type DraftRecords, type DraftTemplate, type Language } from '@/lib/drafts/types';
 
 const notice =
@@ -71,16 +71,7 @@ export function DraftChatDialog({ template, replacing, onFill, onClose }: DraftC
           }
         />
       ) : (
-        <>
-          <FormDialogBody>
-            {error ? <FormError message={error} /> : <p className="text-muted-foreground">Loading your records…</p>}
-          </FormDialogBody>
-          <FormDialogFooter>
-            <Button type="button" disabled>
-              Finish
-            </Button>
-          </FormDialogFooter>
-        </>
+        <RecordsLoading error={error} action="Finish" />
       )}
     </FormDialog>
   );
@@ -113,11 +104,19 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
   const [reply, setReply] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string>();
+  /** What a screen reader hears: that Claude is thinking, then the whole reply once, not each piece. */
+  const [status, setStatus] = useState('');
   const [finishing, setFinishing] = useState(false);
   /** The draft written after Finish, shown before Fill in. */
   const [draft, setDraft] = useState<Draft>();
   const running = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  /** How tall the conversation was when last shown, to tell where the Member was before it grew. */
+  const shownHeight = useRef(0);
+  /** Set when the Member sends: their message, and the reply to it, come into view. */
+  const toEnd = useRef(true);
+  const summary = useRef<HTMLParagraphElement>(null);
 
   const ask = useCallback(
     async (history: ChatMessage[]) => {
@@ -126,7 +125,17 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
       running.current = controller;
       setError(undefined);
       setReply('');
+      setStatus('Claude is thinking…');
       let text = '';
+      const failed = (message: string) => {
+        const { messages: kept, unsent } = afterFailedReply(history);
+        setMessages(kept);
+        // Unless the Member has started typing something else meanwhile.
+        if (unsent) setMessage((typed) => typed || unsent);
+        setError(message);
+        // The error is announced as an alert.
+        setStatus('');
+      };
       try {
         await chatReply(
           template.kind,
@@ -139,10 +148,12 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
             signal: controller.signal,
           },
         );
-        if (text.trim()) setMessages([...history, { role: 'assistant', text }]);
-        else setError('Claude sent an empty reply. Try again.');
+        if (text.trim()) {
+          setMessages([...history, { role: 'assistant', text }]);
+          setStatus(text);
+        } else failed('Claude sent an empty reply. Try again.');
       } catch (failure) {
-        if (!controller.signal.aborted) setError(messageOf(failure));
+        if (!controller.signal.aborted) failed(messageOf(failure));
       } finally {
         if (running.current === controller) {
           running.current = null;
@@ -159,13 +170,30 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
     return () => running.current?.abort();
   }, [ask]);
 
+  // A reply streaming in keeps a Member at the end there; one who scrolled up to read stays put.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
+    const scroller = body.current;
+    if (!scroller) return;
+    const grown = scroller.scrollHeight - shownHeight.current;
+    const wasAtEnd = scroller.scrollHeight - grown - scroller.scrollTop - scroller.clientHeight < 80;
+    if (toEnd.current || wasAtEnd) end.current?.scrollIntoView({ block: 'end' });
+    toEnd.current = false;
+    shownHeight.current = scroller.scrollHeight;
   }, [messages, reply, error]);
+
+  // Finish swaps the chat for the preview, taking the focused button with it.
+  useEffect(() => {
+    if (draft) summary.current?.focus();
+  }, [draft]);
+
+  // Once the Member has written something, closing asks first.
+  const written = messages.some((entry) => entry.role === 'user') || message.trim() !== '';
+  useEffect(() => onStarted(written), [onStarted, written]);
 
   const fromMember = messages.filter((entry) => entry.role === 'user').length;
   const atLimit = fromMember >= DRAFT_CHAT_LIMITS.memberMessages;
-  // Claude's turn: the briefing or a reply is missing, so the chat can only try again.
+  // Claude's turn: the briefing is missing, or a reply is on its way. A failed reply hands the
+  // Member's message back, so only a missing briefing needs Try again.
   const waitingForClaude = messages.at(-1)?.role !== 'assistant';
   const canSend = reply === null && !finishing && !waitingForClaude && !atLimit;
 
@@ -176,14 +204,16 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
     const text = message.trim();
     if (!canSend || !text) return;
     const history: ChatMessage[] = [...messages, { role: 'user', text }];
+    toEnd.current = true;
     setMessages(history);
     setMessage('');
-    onStarted(true);
     void ask(history);
   }
 
   function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    // Safari ends a composition before the Enter that confirms it, which then has key code 229.
+    const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+    if (event.key === 'Enter' && !event.shiftKey && !composing) {
       event.preventDefault();
       event.currentTarget.form?.requestSubmit();
     }
@@ -191,27 +221,28 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
 
   function startAgain() {
     setMessages([]);
-    onStarted(false);
     void ask([]);
   }
 
   async function finish() {
+    // Closing the chat or starting again stops this request too, as it does a reply.
+    const controller = new AbortController();
+    running.current = controller;
     setFinishing(true);
     setError(undefined);
     try {
-      const given = await chatAnswers(template.kind, {
-        questions: template.questions,
-        answers: prefilled,
-        records,
-        messages,
-        language,
-      });
+      const given = await chatAnswers(
+        template.kind,
+        { questions: template.questions, answers: prefilled, records, messages, language },
+        controller.signal,
+      );
       // Whatever the chat didn't settle stays as the records prefilled it, as in the questionnaire.
       const answers = { ...prefilled, ...answersFromChat(template.questions, given, records, prefilled) };
       setDraft(writeDraft(template, language, { records, answers, today }));
     } catch (failure) {
-      setError(messageOf(failure));
+      if (!controller.signal.aborted) setError(messageOf(failure));
     } finally {
+      if (running.current === controller) running.current = null;
       setFinishing(false);
     }
   }
@@ -228,7 +259,8 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
         }}
       >
         <FormDialogBody>
-          <p className="text-muted-foreground">
+          {replacing && <ReplaceWarning />}
+          <p ref={summary} tabIndex={-1} className="text-muted-foreground outline-none">
             {gaps === 0
               ? 'No gaps left. Read it through before you save.'
               : gaps === 1
@@ -238,11 +270,6 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
           <div className="whitespace-pre-wrap rounded-md border border-border bg-surface-sunken px-3 py-2 text-sm">
             {draft.content}
           </div>
-          {replacing && (
-            <p className="rounded-md bg-warning-subtle px-3 py-2 text-warning-foreground">
-              Fill in replaces the text in Content. Nothing is saved until you save the Document.
-            </p>
-          )}
         </FormDialogBody>
         {closeWarning}
         <FormDialogFooter>
@@ -257,7 +284,7 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
 
   return (
     <form className="contents" onSubmit={send}>
-      <FormDialogBody>
+      <FormDialogBody ref={body}>
         <Field label="Language of the draft" htmlFor="draft-chat-language">
           <NativeSelect
             id="draft-chat-language"
@@ -271,7 +298,7 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
             ))}
           </NativeSelect>
         </Field>
-        <div className="flex flex-col gap-4" aria-live="polite">
+        <div className="flex flex-col gap-4">
           {messages.map((entry, index) => (
             <ChatEntry key={index} {...entry} />
           ))}
@@ -281,15 +308,11 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
             ) : (
               <p className="text-muted-foreground">Claude is thinking…</p>
             ))}
-          {error && (
-            <div className="flex flex-col items-start gap-2">
-              <FormError message={error} />
-              {waitingForClaude && reply === null && (
-                <Button type="button" size="sm" variant="outline" onClick={() => void ask(messages)}>
-                  Try again
-                </Button>
-              )}
-            </div>
+          {error && <FormError message={error} />}
+          {waitingForClaude && reply === null && !finishing && (
+            <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => void ask(messages)}>
+              Try again
+            </Button>
           )}
           {atLimit && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warning-subtle px-3 py-2 text-warning-foreground">
@@ -301,6 +324,9 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
           )}
           <div ref={end} />
         </div>
+        <p className="sr-only" role="status">
+          {status}
+        </p>
       </FormDialogBody>
       {/* Outside the scrolling conversation, so they stay in view. */}
       {closeWarning}
@@ -308,6 +334,10 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
         <div className="flex items-end gap-2">
           <Textarea
             aria-label="Your message"
+            aria-describedby="draft-chat-keys"
+            // The records arrive after the dialog opened, and Back to chat brings it back: either way
+            // the message box is where the Member goes on.
+            autoFocus
             value={message}
             onChange={(event) => setMessage(event.target.value)}
             onKeyDown={sendOnEnter}
@@ -320,7 +350,9 @@ function Chat({ template, records: loaded, replacing, onStarted, onFill, closeWa
             <SendIcon />
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">Enter sends, Shift+Enter starts a new line.</p>
+        <p id="draft-chat-keys" className="text-xs text-muted-foreground">
+          Enter sends, Shift+Enter starts a new line.
+        </p>
       </div>
       <FormDialogFooter>
         <Button type="button" disabled={reply !== null || finishing} onClick={() => void finish()}>

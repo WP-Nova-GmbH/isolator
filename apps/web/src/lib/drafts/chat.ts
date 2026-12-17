@@ -49,7 +49,8 @@ export async function chatReply(
       const event = JSON.parse(line) as ChatEvent;
       if (event.type === 'text') onText(event.text);
       else if (event.type === 'error') throw new ChatError(event.message);
-      else return;
+      else if (event.type === 'done') return;
+      // Anything else, such as a later API's keep-alive, isn't for the Member.
     }
   }
   throw new ChatError('The connection to Claude ended before the reply was complete. Try again.');
@@ -59,10 +60,21 @@ export async function chatReply(
 export async function chatAnswers(
   kind: string,
   context: ChatContext & { language: Language },
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const { answers } = await api<{ answers: unknown }>(`/drafting/${kind}/answers`, {
     method: 'POST',
     body: context,
+    signal,
   });
   return answers;
+}
+
+/**
+ * The conversation after a reply failed. The Member's message Claude didn't answer comes back out,
+ * to change or send again, so the chat never waits on a reply that isn't coming.
+ */
+export function afterFailedReply(history: readonly ChatMessage[]): { messages: ChatMessage[]; unsent: string } {
+  const last = history.at(-1);
+  return last?.role === 'user' ? { messages: history.slice(0, -1), unsent: last.text } : { messages: [...history], unsent: '' };
 }

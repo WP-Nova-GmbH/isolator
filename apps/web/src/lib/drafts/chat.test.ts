@@ -14,7 +14,7 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
-const { chatAnswers, chatReply, ChatError } = await import('./chat');
+const { afterFailedReply, chatAnswers, chatReply, ChatError } = await import('./chat');
 const { records } = await import('./kinds/fixture');
 const { scope } = await import('./kinds/scope');
 
@@ -58,6 +58,11 @@ describe('a chat reply', () => {
     await expect(reply()).rejects.toThrow('The connection to Claude ended before the reply was complete. Try again.');
   });
 
+  it('reads on past a line it doesn’t know, until done', async () => {
+    respond = streamed('{"type":"text","text":"The scope "}\n{"type":"ping"}\n{"type":"text","text":"says what"}\n{"type":"done"}\n');
+    expect(await reply()).toEqual(['The scope ', 'says what']);
+  });
+
   it('stops reading when the Member closes the chat', async () => {
     const closed = new AbortController();
     const pieces: string[] = [];
@@ -92,8 +97,26 @@ describe('a chat reply', () => {
 });
 
 describe('the answers of a finished chat', () => {
-  it('come from the answers route, with the draft’s language', async () => {
-    expect(await chatAnswers('scope', { ...context, language: 'de' })).toEqual({ activities: 'We sell bikes online.' });
+  it('come from the answers route, with the draft’s language, and stop when the chat closes', async () => {
+    const closed = new AbortController();
+    expect(await chatAnswers('scope', { ...context, language: 'de' }, closed.signal)).toEqual({ activities: 'We sell bikes online.' });
     expect(sent.at(-1)).toMatchObject({ path: '/drafting/scope/answers', init: { body: { language: 'de' } } });
+    expect(sent.at(-1)!.init.signal).toBe(closed.signal);
+  });
+});
+
+describe('a reply that failed', () => {
+  const briefing = { role: 'assistant' as const, text: 'What does Acme do?' };
+
+  it('hands the Member’s message back to change or send again, so the chat can go on', () => {
+    expect(afterFailedReply([briefing, { role: 'user', text: 'We sell bikes online.' }])).toEqual({
+      messages: [briefing],
+      unsent: 'We sell bikes online.',
+    });
+  });
+
+  it('leaves a conversation without a message waiting as it is', () => {
+    expect(afterFailedReply([])).toEqual({ messages: [], unsent: '' });
+    expect(afterFailedReply([briefing])).toEqual({ messages: [briefing], unsent: '' });
   });
 });

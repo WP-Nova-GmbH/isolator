@@ -208,8 +208,13 @@ export type RecordSource =
   | 'documents'
   | 'tasks'
   | 'evidence'
-  /** The reviews come with the Suppliers list: one request for active Suppliers, one for ended. */
-  | 'supplierReviews';
+  /**
+   * The reviews come with the Suppliers list: one request for active Suppliers, one for ended. They
+   * bring the Suppliers too, so a kind lists one or the other.
+   */
+  | 'supplierReviews'
+  /** The check results of scanned assets, which come with the assets list. */
+  | 'scans';
 
 /** A table row: a value per column id. A Member column holds the Member's id. */
 export type Row = Readonly<Record<string, string>>;

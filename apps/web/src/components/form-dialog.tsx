@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { InDialog } from '@/components/field';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
@@ -66,9 +66,9 @@ export function FormDialog({ title, description, size = 'md', onClose, children 
 }
 
 /** The fields. Scrolls when they don't fit, keeping the title and buttons in view. */
-export function FormDialogBody({ children }: { children: ReactNode }) {
+export function FormDialogBody({ children, ref }: { children: ReactNode; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className="-mx-5 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-1">
+    <div ref={ref} className="-mx-5 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-1">
       {children}
     </div>
   );

@@ -63,7 +63,7 @@ const wording = {
     noExclusions: `Nichts von dem, was oben unter „${de.legalEntities}“ und „${de.sites}“ steht, ist vom ${de.isms} ausgenommen.`,
     exclusionsMissing: `ob etwas vom ${de.isms} ausgenommen ist, und warum`,
     whatIsExcluded: `was vom ${de.isms} ausgenommen ist, und warum`,
-    exclusionsContradicted: 'ob diese Ausschlüsse gelten, da die Antwort war, dass nichts ausgenommen ist',
+    exclusionsContradicted: `ob diese ${de.exclusions} gelten, da die Antwort war, dass nichts ausgenommen ist`,
     exclusion: { label: de.exclusion, missing: 'was ausgenommen ist' },
     reason: { label: de.reason, missing: 'warum es ausgenommen ist' },
   },

@@ -10,7 +10,7 @@ const answers: Answers = { ...prefilled, conclusion: 'Fewer incidents than last 
 
 describe('the performance report draft', () => {
   it('starts with the 12 months up to today', () => {
-    expect(prefilled).toEqual({ from: '2025-12-16', to: '2026-12-16' });
+    expect(prefilled).toEqual({ from: '2025-12-17', to: '2026-12-16' });
   });
 
   it.each(['en', 'de'] as const)('in %s, has no gaps when the period and the conclusion are given', (language) => {
@@ -19,7 +19,7 @@ describe('the performance report draft', () => {
 
   it('names the period and the drafting day, and says which figures are which', () => {
     const content = draft(performanceReport, 'en', answers);
-    expect(content).toContain('from 2025-12-16 to 2026-12-16');
+    expect(content).toContain('from 2025-12-17 to 2026-12-16');
     expect(content).toContain(
       'Drafted on 2026-12-16. The figures under 3 are counted for the period, by the dates the records carry. Isolator keeps no history of the figures under 4, so they are as they stood on 2026-12-16.',
     );

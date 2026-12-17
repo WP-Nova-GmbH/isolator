@@ -1,5 +1,5 @@
 import { lines, memberName, rows, text } from '../answers';
-import { bullets, compose, date, heading, suggestion } from '../format';
+import { bullets, bulletsOrGap, compose, date, heading, suggestion } from '../format';
 import { gap } from '../gaps';
 import { auditFindingsOf, documentOf } from '../records';
 import { de } from '../terms';
@@ -109,7 +109,7 @@ function write(language: Language, { records, answers }: DraftInput): string {
         `${w.programmeLabel}: ${programme ? w.quoted(programme.title) : gap(w.programmeMissing)}`,
       ]),
     ],
-    [heading(3, w.areas), ...(areas.length ? bullets(areas) : [gap(w.areasMissing)])],
+    [heading(3, w.areas), ...bulletsOrGap(areas, w.areasMissing)],
     [heading(4, w.criteria), criteriaText ?? gap(w.criteriaMissing)],
     [
       heading(5, w.findings),

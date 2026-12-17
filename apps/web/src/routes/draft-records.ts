@@ -11,8 +11,10 @@ import type { ApiTask, Risk, RiskAssessmentList, RiskCriteria } from '@/lib/risk
 import type { EvidenceItem, SoaEntry } from '@/lib/soa';
 import type { Supplier } from '@/lib/suppliers';
 
+const assets = async () => ({ assets: await api<Asset[]>('/assets') });
+
 const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
-  assets: async () => ({ assets: await api<Asset[]>('/assets') }),
+  assets,
   suppliers: async () => ({ suppliers: await api<Supplier[]>('/suppliers') }),
   soa: async () => ({ soa: await api<SoaEntry[]>('/soa') }),
   // Open risks only, which is what the endpoint returns without ?state=closed. Whether a risk
@@ -44,6 +46,7 @@ const sources: Record<RecordSource, () => Promise<Partial<LoadedRecords>>> = {
     ]);
     return { suppliers: [...suppliers, ...ended] };
   },
+  scans: assets,
 };
 
 /**
@@ -57,12 +60,11 @@ export async function draftRecordsLoader({
   const template = draftTemplate(params.kind);
   if (!template) return { error: 'This kind of Document has no draft.' };
   try {
-    const needs = new Set(template.needs);
-    // Supplier reviews load the Suppliers too.
-    if (needs.has('supplierReviews')) needs.delete('suppliers');
-    const parts = await Promise.all([...needs].map((source) => sources[source]()));
+    const parts = await Promise.all(template.needs.map((source) => sources[source]()));
     return { records: Object.assign({}, ...parts) };
   } catch (error) {
+    // A session that has ended goes to sign-in, as on any page.
+    if (error instanceof Response) throw error;
     return {
       error:
         error instanceof ApiError && error.status < 500

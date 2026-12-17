@@ -1,7 +1,9 @@
 import type { RiskBand } from '@/components/risk-score';
 import { STALE_SCAN_DAYS } from '@/lib/assets';
 import type { ImplementationStatus } from '@/lib/soa';
+import { text } from './answers';
 import type {
+  Answers,
   DraftEvidence,
   DraftIncident,
   DraftNonconformity,
@@ -24,11 +26,22 @@ export interface Period {
   to: string;
 }
 
-/** The 12 months up to today: from the same day a year ago, or 28 February for 29 February. */
+/**
+ * The 12 months up to today: from the day after the same day a year ago, so a report drafted a year
+ * earlier ends the day before this one starts. For 29 February that is 1 March.
+ */
 export function defaultPeriod(today: string): Period {
   const [year, month, day] = today.split('-');
   const lastYear = String(Number(year) - 1).padStart(4, '0');
-  return { from: `${lastYear}-${month}-${month === '02' && day === '29' ? '28' : day}`, to: today };
+  const yearAgo = `${lastYear}-${month}-${month === '02' && day === '29' ? '28' : day}`;
+  return { from: addDays(yearAgo, 1), to: today };
+}
+
+/** The period the `from` and `to` answers give, once both are and it doesn't end before it starts. */
+export function periodOf(answers: Answers): Period | undefined {
+  const from = text(answers, 'from');
+  const to = text(answers, 'to');
+  return from && to && from <= to ? { from, to } : undefined;
 }
 
 export function inPeriod(date: string | null, { from, to }: Period): boolean {
@@ -40,10 +53,10 @@ export function isOverdue(task: DraftTask, today: string): boolean {
   return task.state === 'open' && task.dueOn !== null && task.dueOn < today;
 }
 
-/** The yyyy-mm-dd day a number of days before another, counted in UTC like every day here. */
-function daysBefore(day: string, days: number): string {
+/** The yyyy-mm-dd day a number of days after another, or before it, counted in UTC like every day here. */
+function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - days);
+  date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
 
@@ -127,7 +140,7 @@ export function periodFigures(records: DraftRecords, period: Period, today: stri
       // The asset page counts 72 hours from the scan's time. By day, a scan as old as that is
       // overdue: at most a day early, never late, so the draft never reads as all well first.
       scansOverdue: records.scans.filter(
-        (scan) => scan.lastScanOn !== null && scan.lastScanOn <= daysBefore(today, STALE_SCAN_DAYS),
+        (scan) => scan.lastScanOn !== null && scan.lastScanOn <= addDays(today, -STALE_SCAN_DAYS),
       ),
       latestRiskAssessment: completed.at(-1) ?? null,
       riskAssessmentInProgress: records.riskAssessments.filter((assessment) => !assessment.completed).at(-1) ?? null,

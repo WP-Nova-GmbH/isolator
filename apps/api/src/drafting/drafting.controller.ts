@@ -9,6 +9,17 @@ export interface StreamResponse {
   write(chunk: string): unknown;
   end(): unknown;
   on(event: 'close', listener: () => void): unknown;
+  /** True once the connection has closed, even before the handler ran. */
+  readonly destroyed: boolean;
+}
+
+/** Aborts when the Member's connection closes, so a closed chat stops its request to Claude. */
+function closing(res: Pick<StreamResponse, 'on' | 'destroyed'>): AbortSignal {
+  const closed = new AbortController();
+  res.on('close', () => closed.abort());
+  // The Member can leave while the guard still checks them: the close has come and gone.
+  if (res.destroyed) closed.abort();
+  return closed.signal;
 }
 
 // Posting is for Administrators and Editors, through MemberGuard, as for any change.
@@ -37,10 +48,7 @@ export class DraftingController {
     // Keeps nginx and similar proxies from holding the reply back until it is complete.
     res.setHeader('x-accel-buffering', 'no');
 
-    // A Member who closes the chat stops the request to Claude too.
-    const closed = new AbortController();
-    res.on('close', () => closed.abort());
-    for await (const event of this.drafting.reply(request, closed.signal)) {
+    for await (const event of this.drafting.reply(request, closing(res))) {
       res.write(`${JSON.stringify(event)}\n`);
     }
     res.end();
@@ -49,7 +57,11 @@ export class DraftingController {
   /** The answers a finished chat settled, for the draft's template. */
   @Post(':kind/answers')
   @HttpCode(200)
-  answers(@Param('kind') kind: string, @Body() body: unknown) {
-    return this.drafting.answers(kind, body);
+  answers(
+    @Param('kind') kind: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Pick<StreamResponse, 'on' | 'destroyed'>,
+  ) {
+    return this.drafting.answers(kind, body, closing(res));
   }
 }

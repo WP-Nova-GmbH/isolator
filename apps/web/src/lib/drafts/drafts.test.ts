@@ -5,6 +5,7 @@ import type { RiskCriteria } from '@/lib/risks';
 import { prefilledAnswers } from './answers';
 import { DRAFT_KINDS, draftTemplate, writeDraft } from './index';
 import { emptyRecords, records, today } from './kinds/fixture';
+import { neededRecords } from './records';
 import {
   LANGUAGES,
   type Answers,
@@ -12,7 +13,6 @@ import {
   type DraftInput,
   type DraftRecords,
   type DraftTemplate,
-  type RecordSource,
   type Row,
 } from './types';
 
@@ -67,30 +67,8 @@ function everythingAnswered(template: DraftTemplate, yes: boolean): Answers {
   return answers;
 }
 
-/** What each source puts in the records; the Organization's name and its Members always come. */
-const LOADS: Record<RecordSource, readonly (keyof DraftRecords)[]> = {
-  assets: ['assets', 'scans'],
-  suppliers: ['suppliers'],
-  soa: ['soa'],
-  risks: ['risks', 'riskCriteria'],
-  riskAssessments: ['riskAssessments', 'nextRiskAssessment'],
-  nonconformities: ['nonconformities'],
-  incidents: ['incidents'],
-  documents: ['documents'],
-  tasks: ['tasks'],
-  evidence: ['evidence'],
-  supplierReviews: ['supplierReviews', 'suppliers'],
-};
-
 /** The fixture as the loader gives it to a template: only what its needs load, the rest empty. */
-function onlyNeeded(template: DraftTemplate): DraftRecords {
-  const loaded = template.needs.flatMap((source) => LOADS[source]);
-  return {
-    ...emptyRecords(records.organizationName),
-    members: records.members,
-    ...Object.fromEntries(loaded.map((key) => [key, records[key]])),
-  };
-}
+const onlyNeeded = (template: DraftTemplate): DraftRecords => neededRecords(records, template.needs);
 
 const inputs = (template: DraftTemplate): [string, DraftInput][] => [
   ['no records and no answers', { records: emptyRecords(), answers: {}, today }],

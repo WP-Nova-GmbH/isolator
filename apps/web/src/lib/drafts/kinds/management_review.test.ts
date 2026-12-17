@@ -33,7 +33,7 @@ const DECISIONS_EN = [
 
 describe('the management review draft', () => {
   it('starts with the 12 months up to today', () => {
-    expect(prefilled).toEqual({ from: '2025-12-16', to: '2026-12-16' });
+    expect(prefilled).toEqual({ from: '2025-12-17', to: '2026-12-16' });
   });
 
   it.each(['en', 'de'] as const)(
@@ -56,7 +56,7 @@ describe('the management review draft', () => {
   it('names the review, its period and its basis', () => {
     const content = draft(managementReview, 'en', answers, withDocuments);
     expect(content).toContain(
-      '- Date: 2026-12-16\n- Period reviewed: 2025-12-16 to 2026-12-16\n- Participants:\n  - Anna Weber\n  - The management',
+      '- Date: 2026-12-16\n- Period reviewed: 2025-12-17 to 2026-12-16\n- Participants:\n  - Anna Weber\n  - The management',
     );
     expect(content).toContain(
       'Drafted on 2026-12-16. The figures under 5 are counted for the period reviewed. Isolator keeps no history of the figures under 6, so they are as they stood on 2026-12-16.',
@@ -95,6 +95,37 @@ describe('the management review draft', () => {
     const content = draft(managementReview, 'en', past, { ...withDocuments, nonconformities: [throughout] });
     expect(content).toContain('- NC-009 Visitor log missing: closed on 2025-12-01');
     expect(content).not.toContain('No Nonconformity was open, found or closed in the period reviewed.');
+  });
+
+  it('lists a Nonconformity closed on the first day of the period, and not one closed the day before', () => {
+    const past = { ...answers, from: '2025-02-01', to: '2025-06-30' };
+    const closed = (ref: string, closedOn: string) => ({ ...records.nonconformities[1], ref, foundOn: '2025-01-10', closedOn });
+    const nonconformities = [closed('NC-008', '2025-01-31'), closed('NC-009', '2025-02-01')];
+    const content = draft(managementReview, 'en', past, { ...withDocuments, nonconformities });
+    expect(content).toContain('- NC-009 Visitor log missing: closed on 2025-02-01');
+    expect(content).not.toContain('NC-008');
+  });
+
+  it('keeps the end of the period that was given, with a gap for the other', () => {
+    const from = draft(managementReview, 'en', { ...answers, from: '2025-12-16', to: '' }, withDocuments);
+    expect(from).toContain('- Period reviewed: 2025-12-16 to [[TODO: the end of the period]]');
+    expect(from).toContain('5. In the period reviewed\n[[TODO: the period reviewed]]');
+    expect(draft(managementReview, 'en', { ...answers, from: undefined, to: '2026-12-16' }, withDocuments)).toContain(
+      '- Period reviewed: [[TODO: the start of the period]] to 2026-12-16',
+    );
+    expect(draft(managementReview, 'de', { ...answers, to: '' }, withDocuments)).toContain(
+      '- Bewerteter Zeitraum: 17.12.2025 bis [[TODO: Ende des Zeitraums]]',
+    );
+    expect(draft(managementReview, 'de', { ...answers, from: '' }, withDocuments)).toContain(
+      '- Bewerteter Zeitraum: [[TODO: Beginn des Zeitraums]] bis 16.12.2026',
+    );
+  });
+
+  it('counts nothing for a period that ends before it starts, and says so', () => {
+    const content = draft(managementReview, 'en', { ...answers, from: '2026-12-16', to: '2026-01-01' }, withDocuments);
+    expect(content).toContain('- Period reviewed: [[TODO: a period that starts before it ends]]');
+    expect(content).toContain('5. In the period reviewed\n[[TODO: a period that starts before it ends]]');
+    expect(content).not.toContain('Incidents that occurred');
   });
 
   it('refers to the latest confirmed review as the previous one, not a newer draft', () => {

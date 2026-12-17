@@ -5,6 +5,7 @@ import { writeDraft } from './index';
 import { auditProgramme } from './kinds/audit_programme';
 import { communicationPlan } from './kinds/communication_plan';
 import { records, today } from './kinds/fixture';
+import { internalAuditReport } from './kinds/internal_audit_report';
 import { monitoringPlan } from './kinds/monitoring_plan';
 import { resourcePlan } from './kinds/resource_plan';
 import { scope } from './kinds/scope';
@@ -89,7 +90,37 @@ describe('answers from a chat', () => {
         ],
       }),
     ).toEqual({ planned: [{ date: '', area: 'Backups', auditor: '', kind: '' }] });
-    expect(check({ planned: [{ date: '', area: '', auditor: '', kind: '' }] })).toEqual({});
+    expect(check({ planned: [{ date: '', area: '', auditor: '', kind: '' }] })).toEqual({ planned: [] });
+  });
+
+  it('keeps a list or table Claude gave empty, so the draft doesn’t bring back what was prefilled', () => {
+    expect(check({ sites: [], planned: [] })).toEqual({ sites: [], planned: [] });
+
+    // The Member said this internal audit found nothing: the Nonconformity prefilled as a finding goes.
+    const prefilled = prefilledAnswers(internalAuditReport.questions, { records, today });
+    expect(JSON.stringify(prefilled.findings)).toContain('NC-001');
+    const fromChat = answersFromChat(internalAuditReport.questions, { findings: [] }, records, prefilled);
+    const draft = writeDraft(internalAuditReport, 'en', { records, today, answers: { ...prefilled, ...fromChat } });
+    expect(draft).toEqual(writeDraft(internalAuditReport, 'en', { records, today, answers: { ...prefilled, findings: [] } }));
+    expect(draft.content).not.toContain('NC-001');
+  });
+
+  it('keeps line breaks out of one-line answers and cells, and splits a list entry on them', () => {
+    expect(
+      check({
+        activities: 'We sell bikes.\nAnd repair them.',
+        name: 'Acme\r\n GmbH',
+        lead: ' m1 ',
+        sites: ['Berlin office\nHamburg'],
+        planned: [{ area: 'Backups\nand restores' }],
+      }),
+    ).toEqual({
+      activities: 'We sell bikes.\nAnd repair them.',
+      name: 'Acme GmbH',
+      lead: 'm1',
+      sites: ['Berlin office', 'Hamburg'],
+      planned: [{ date: '', area: 'Backups and restores', auditor: '', kind: '' }],
+    });
   });
 
   it('drops malformed dates, though they would parse', () => {

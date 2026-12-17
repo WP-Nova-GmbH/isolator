@@ -1,17 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { emptyRecords, records, today } from './kinds/fixture';
-import { defaultPeriod, inPeriod, isOverdue, periodFigures } from './period';
+import { defaultPeriod, inPeriod, isOverdue, periodFigures, periodOf } from './period';
 import type { DraftScan, DraftTask } from './types';
 
 describe('the default period', () => {
-  it('runs from the same day a year ago through today', () => {
-    expect(defaultPeriod('2026-12-16')).toEqual({ from: '2025-12-16', to: '2026-12-16' });
-    expect(defaultPeriod('2027-01-01')).toEqual({ from: '2026-01-01', to: '2027-01-01' });
+  it('runs from the day after the same day a year ago through today', () => {
+    expect(defaultPeriod('2026-12-16')).toEqual({ from: '2025-12-17', to: '2026-12-16' });
+    expect(defaultPeriod('2027-01-31')).toEqual({ from: '2026-02-01', to: '2027-01-31' });
+    expect(defaultPeriod('2026-12-31')).toEqual({ from: '2026-01-01', to: '2026-12-31' });
   });
 
-  it('starts on 28 February when today is 29 February', () => {
-    expect(defaultPeriod('2028-02-29')).toEqual({ from: '2027-02-28', to: '2028-02-29' });
-    expect(defaultPeriod('2029-02-28')).toEqual({ from: '2028-02-28', to: '2029-02-28' });
+  it('starts the day after the period drafted a year earlier ended, so no day is counted twice', () => {
+    expect(defaultPeriod('2026-12-16').from).toBe('2025-12-17');
+    expect(defaultPeriod('2025-12-16').to).toBe('2025-12-16');
+  });
+
+  it('starts on 1 March when today is 29 February, and on 29 February the year after a leap year', () => {
+    expect(defaultPeriod('2028-02-29')).toEqual({ from: '2027-03-01', to: '2028-02-29' });
+    expect(defaultPeriod('2028-02-28')).toEqual({ from: '2027-03-01', to: '2028-02-28' });
+    expect(defaultPeriod('2029-02-28')).toEqual({ from: '2028-02-29', to: '2029-02-28' });
+  });
+});
+
+describe('the period the answers give', () => {
+  it('is the period from `from` to `to`, both trimmed, a single day included', () => {
+    expect(periodOf({ from: ' 2026-01-01 ', to: '2026-06-30' })).toEqual({ from: '2026-01-01', to: '2026-06-30' });
+    expect(periodOf({ from: '2026-01-01', to: '2026-01-01' })).toEqual({ from: '2026-01-01', to: '2026-01-01' });
+  });
+
+  it('is none while an end is missing, or when it ends before it starts', () => {
+    expect(periodOf({ from: '2026-01-01', to: '' })).toBeUndefined();
+    expect(periodOf({ to: '2026-06-30' })).toBeUndefined();
+    expect(periodOf({ from: '2026-06-30', to: '2026-01-01' })).toBeUndefined();
   });
 });
 
